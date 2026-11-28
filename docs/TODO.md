@@ -81,7 +81,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
 - [ ] **Wait for a signal, and not for a time, in the tests** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
-  Some tests wait for a fixed time and then make an assertion. On a slow computer, such a test fails with no defect, or it passes with no check. The harness of the server says that a test can stop for more than one minute (`RunningServer`). This occurs when the other test projects run at the same time. Seven groups:
+  Some tests wait for a fixed time and then make an assertion. On a slow computer, such a test fails with no defect, or it passes with no check. The harness of the server says that a test can stop for more than one minute (`RunningServer`). This occurs when the other test projects run at the same time. Six groups:
 
   1. **The server is full.** Ten sites wait 250 ms after a request starts, and then they expect 503 (`s_Settle` in `JobServerTests`, `JobClientTests` and `OpenApiContractTests`, and a delay in `ProjectEndpointsJobStatusTests`). `RunningServer.ApiRequests` already counts the requests that are past the limiter. Wait for that number.
   2. **A command.** Nine sites poll for the result of a command, for as long as 60 s. Two tests wait 200 ms or 300 ms and then say that nothing happened (`ScenarioChartManagerViewModelTests`, `SimulationChartManagerViewModelTests`). Each command is a `ReactiveCommand`, and `ProjectScenarioManagerLoadFailureTests` already awaits one. Await the command.
@@ -89,10 +89,6 @@ This file lists the maintainer-internal engineering intents that must version wi
   4. **The clock.** `JobClientLimitsTests` waits 30 s in each run. `ProgramCancellationTests` cancels after 3 s, and it does not make sure that the simulation started. Give `JobClient` its times as parameters, and cancel when the job reports progress.
   5. **The UI tests.** `ApplicationDriver.SettleAsync` waits until `IsBusy` is false for 150 ms. `IsBusy` is a signal for the UI only ([ARCHITECTURE](ARCHITECTURE.md#8-isbusy-versus-isbulkupdating)). Use the settled signal of section 9.
   6. **A free port.** `JobServerStartTests.FreePort` finds a free port and closes it, and the server binds the port later. A different process can take the port between the two. Let the server bind port 0, and read the port from its log.
-
-  7. ~~**The answer before the body.**~~ DONE on 2026-11-28. Three tests give the server a job time limit of 0 s, and on Linux each of them could get "Broken pipe" and no answer. The tests are `ProjectProblemsTests.Compile_Given_AJobThatRunsOutOfTime_Then_ServiceUnavailableAndToldToWait`, `OpenApiContractTests.Responses_Given_EverySituationTheDescriptionHasAResponseFor_Then_EachIsAsDescribedAndNoneIsLeftOut` and `JobClientTests.Run_Given_AJobThatRunsOutOfTimeOnTheServer_Then_ServerFailureWithTheServersReasonAndNoSecondTry`. The cause was in the server, and not in the tests.
-
-     At the time limit, the stream of the web server did not end the read of the body. After the answer, the web server thus could not read the rest of the body (event 67 of Kestrel), and it closed the connection at once. Now the server reads the parts through `BodyReaderStream`, which ends each read. The web server then reads the rest of the body before it closes the connection. `UploadTimeLimitTests` and `BodyReaderStreamTests` cover this. Refer to the next entry for a client that still sends after 5 s.
 
   The review read the sites of groups 1 to 6. Nobody saw one of them fail.
 
