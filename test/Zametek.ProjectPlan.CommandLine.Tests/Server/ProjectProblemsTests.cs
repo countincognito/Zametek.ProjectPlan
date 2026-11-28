@@ -489,9 +489,9 @@ namespace Zametek.ProjectPlan.CommandLine.Tests
                 problem.Type.ShouldBe(ProblemHelper.GetType(ProblemKind.JobTimeout));
                 problem.Detail.ShouldBe(string.Format(Resource.ProjectPlan.Messages.Message_ServeUploadTimedOut, 0));
 
-                // The server reads no more of the body, and so it closes the connection after the answer. The answer says so,
-                // and the client sends its next request on a new connection. Without it, the client sent the next request on
-                // the connection that the server closed, and it got no answer.
+                // The job reads no more of the body, and so the server closes the connection after the answer. The answer
+                // says so, and the client sends its next request on a new connection. Without it, the client sent the next
+                // request on the connection that the server closed, and it got no answer.
                 response.Headers.ConnectionClose.ShouldBe(true);
             }
         }

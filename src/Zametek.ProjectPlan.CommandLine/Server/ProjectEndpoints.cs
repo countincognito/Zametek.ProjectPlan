@@ -721,6 +721,11 @@ namespace Zametek.ProjectPlan.CommandLine
             // used for this: it closes the connection, and the client gets no answer.
             PipeReader body = context.Request.BodyReader;
 
+            // The parts are read through a stream that ends each read of the reader, also the read that the time limit stops
+            // (see BodyReaderStream). After the answer, the web server can then read the rest of the body and drop it before
+            // it closes the connection, and the client can read the answer.
+            context.Request.Body = new BodyReaderStream(body);
+
             try
             {
                 using (timeout.Token.Register(static x => ((PipeReader)x!).CancelPendingRead(), body))
@@ -730,9 +735,10 @@ namespace Zametek.ProjectPlan.CommandLine
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException && HasTimedOut(context, timeout))
             {
-                // The rest of the body is not read, and the web server closes the connection after the answer. The answer
-                // says so (RFC 9112, section 9.6). Without it, a client sent its next request on the connection that the server
-                // closed, and got no answer. For a body that is too large, the web server says it itself.
+                // The job reads no more of the body. After the answer, the web server reads the rest of the body and drops it,
+                // for 5 s at most, and then it closes the connection. The answer says so (RFC 9112, section 9.6). Without it, a
+                // client sent its next request on the connection that the server closed, and got no answer. For a body that is
+                // too large, the web server says it itself.
                 context.Response.Headers.Connection = @"close";
                 return (null, TimedOut(context, Resource.ProjectPlan.Messages.Message_ServeUploadTimedOut));
             }

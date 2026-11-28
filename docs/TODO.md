@@ -90,9 +90,17 @@ This file lists the maintainer-internal engineering intents that must version wi
   5. **The UI tests.** `ApplicationDriver.SettleAsync` waits until `IsBusy` is false for 150 ms. `IsBusy` is a signal for the UI only ([ARCHITECTURE](ARCHITECTURE.md#8-isbusy-versus-isbulkupdating)). Use the settled signal of section 9.
   6. **A free port.** `JobServerStartTests.FreePort` finds a free port and closes it, and the server binds the port later. A different process can take the port between the two. Let the server bind port 0, and read the port from its log.
 
-  7. **The answer before the body.** Two tests give the server a job time limit of 0 s: `ProjectProblemsTests.Compile_Given_AJobThatRunsOutOfTime_Then_ServiceUnavailableAndToldToWait` and `OpenApiContractTests.Responses_Given_EverySituationTheDescriptionHasAResponseFor_Then_EachIsAsDescribedAndNoneIsLeftOut`. The server answers 503 and closes the connection while the client still sends the body. On Linux, the client can then get "Broken pipe" before it reads the answer. *(2026-11-23)* Both failed one time in WSL, while the tests of Windows ran on the same computer. They passed in the next 10 runs. CI runs on Linux, and the release starts from a tag there. Let the client wait for the answer before it sends the body (`Expect: 100-continue`), or let it read the answer after a send that failed.
+  7. ~~**The answer before the body.**~~ DONE on 2026-11-28. Three tests give the server a job time limit of 0 s, and on Linux each of them could get "Broken pipe" and no answer. The tests are `ProjectProblemsTests.Compile_Given_AJobThatRunsOutOfTime_Then_ServiceUnavailableAndToldToWait`, `OpenApiContractTests.Responses_Given_EverySituationTheDescriptionHasAResponseFor_Then_EachIsAsDescribedAndNoneIsLeftOut` and `JobClientTests.Run_Given_AJobThatRunsOutOfTimeOnTheServer_Then_ServerFailureWithTheServersReasonAndNoSecondTry`. The cause was in the server, and not in the tests.
+
+     At the time limit, the stream of the web server did not end the read of the body. After the answer, the web server thus could not read the rest of the body (event 67 of Kestrel), and it closed the connection at once. Now the server reads the parts through `BodyReaderStream`, which ends each read. The web server then reads the rest of the body before it closes the connection. `UploadTimeLimitTests` and `BodyReaderStreamTests` cover this. Refer to the next entry for a client that still sends after 5 s.
 
   The review read the sites of groups 1 to 6. Nobody saw one of them fail.
+
+- [ ] **Read the answer of the server after a send that fails, in `zpp --server`** *(2026-11-28, from the release checks of 0.11.0-beta.3 in WSL)*
+
+  At the time limit of a job, the server answers 503 while the client can still send the body. After the answer, the server reads the rest of the body and drops it, for 5 s at most (a fixed time of Kestrel). Then the server closes the connection. A client that still sends after these 5 s gets a reset. `zpp --server` then says "could not reach the server" and not the reason of the server. An experiment in WSL showed this for an upload of 12 parts of 1 KB, 1 s apart, with and without `Expect: 100-continue`.
+
+  Let `JobClient` read the answer after a send that fails, and show the reason of the server. Add a test with an upload that continues for more than 5 s after the answer.
 
 - [ ] **Throw at each step of a load in the tests of a load that fails** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
