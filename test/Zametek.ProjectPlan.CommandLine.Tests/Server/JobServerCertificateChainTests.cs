@@ -29,10 +29,12 @@ namespace Zametek.ProjectPlan.CommandLine.Tests
         public async Task Request_Given_ACertificateWithAnIntermediate_Then_TheServerSendsTheIntermediate(string form)
         {
             string directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $@"zpp-chain-{Guid.NewGuid():N}")).FullName;
+            string? intermediateThumbprint = null;
 
             try
             {
                 (X509Certificate2 root, X509Certificate2 intermediate, string certificateFile, string? keyFile, string? password) = WriteChain(form, directory);
+                intermediateThumbprint = intermediate.Thumbprint;
                 using X509Certificate2 _ = root;
                 using X509Certificate2 __ = intermediate;
                 using X509Certificate2 certificate = ServeSettingsHelper.LoadCertificate(certificateFile, keyFile, password);
@@ -72,7 +74,14 @@ namespace Zametek.ProjectPlan.CommandLine.Tests
             }
             finally
             {
-                Directory.Delete(directory, recursive: true);
+                try
+                {
+                    RemoveIntermediateFromStores(intermediateThumbprint);
+                }
+                finally
+                {
+                    Directory.Delete(directory, recursive: true);
+                }
             }
         }
 
@@ -138,6 +147,56 @@ namespace Zametek.ProjectPlan.CommandLine.Tests
             File.WriteAllText(certificateFile, leaf.ExportCertificatePem() + Environment.NewLine + intermediate.ExportCertificatePem() + Environment.NewLine);
             File.WriteAllText(keyFile, key.ExportPkcs8PrivateKeyPem());
             return (root, intermediate, certificateFile, keyFile, null);
+        }
+
+        // On Windows, the server adds the intermediate to a store of intermediate certificate authorities when the system
+        // cannot build the chain (SslStreamCertificateContext.Create). It tries the store of the computer first, and then
+        // the store of the current user. It does not remove the intermediate. The root of this test is not trusted, thus
+        // each run added one intermediate. When the store held 101 intermediates with this name, Windows could not build
+        // the chain, and this test failed. Thus, the test removes its intermediate by its thumbprint, and no other
+        // certificate. On other systems, the server keeps the intermediates in memory and writes to no store. Thus, the
+        // test opens no store there.
+        private static void RemoveIntermediateFromStores(string? thumbprint)
+        {
+            if (thumbprint is null || !OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
+            RemoveFromStore(StoreLocation.CurrentUser, thumbprint);
+            RemoveFromStore(StoreLocation.LocalMachine, thumbprint);
+        }
+
+        // The test looks in the store first. It opens the store for a change only when the store holds the certificate. Thus,
+        // a process that cannot change the store of the computer can look in it.
+        private static void RemoveFromStore(StoreLocation location, string thumbprint)
+        {
+            X509Certificate2Collection found;
+
+            using (var store = new X509Store(StoreName.CertificateAuthority, location))
+            {
+                store.Open(OpenFlags.ReadOnly);
+                found = store.Certificates.Find(X509FindType.FindByThumbprint, thumbprint, validOnly: false);
+            }
+
+            try
+            {
+                if (found.Count == 0)
+                {
+                    return;
+                }
+
+                using var writable = new X509Store(StoreName.CertificateAuthority, location);
+                writable.Open(OpenFlags.ReadWrite);
+                writable.RemoveRange(found);
+            }
+            finally
+            {
+                foreach (X509Certificate2 certificate in found)
+                {
+                    certificate.Dispose();
+                }
+            }
         }
     }
 }
