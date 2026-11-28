@@ -91,7 +91,9 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         // The calendar (Ical.Net, in DateTimeCalculator) reads a rule only with the custom calendar, in the load. It takes less than
         // the check and the reader of the desktop: no prefix RRULE:, no space before a name or around =, no part that RFC 5545
         // does not have, and no value out of its range. zpp passed such a rule, and the load ended with the exception of
-        // Ical.Net (from the review of the branch).
+        // Ical.Net (from the review of the branch). The runtime adds the name of a parameter of Ical.Net to the message of an
+        // ArgumentException, as " (Parameter 'name')", and the cause has no such name (from the release checks of
+        // 0.11.0-beta.3 in the built application). A cause from a FormatException or an OverflowException has no such name.
         [Theory]
         [InlineData(@"RRULE:FREQ=DAILY;UNTIL=20271231T000000Z")]
         [InlineData(@"rrule:FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=25")]
@@ -102,13 +104,26 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         [InlineData(@"FREQ=YEARLY;BYMONTH=13")]
         [InlineData(@"FREQ=YEARLY;INTERVAL=0")]
         [InlineData(@"FREQ=YEARLY;COUNT=2;UNTIL=20271231")]
+        [InlineData(@"FREQ=YEARLY;BYDAY=XX")]
         [InlineData(@"FREQ=YEARLY;COUNT=99999999999")]
-        public void FindCalendarProblem_Given_ARuleThatTheCalendarCannotRead_Then_TheCauseFromTheCalendar(string rule)
+        [InlineData(@"FREQ=YEARLY;BYMONTH=a")]
+        public void FindCalendarProblem_Given_ARuleThatTheCalendarCannotRead_Then_TheCauseFromTheCalendarWithNoNameOfAParameter(string rule)
         {
             Exception? thrown = Record.Exception(() => new RecurrencePattern(rule));
+            string? cause = HolidayRuleCheck.FindCalendarProblem(rule);
 
             thrown.ShouldNotBeNull();
-            HolidayRuleCheck.FindCalendarProblem(rule).ShouldBe(thrown.Message);
+            cause.ShouldNotBeNull();
+            cause.ShouldNotContain(@"(Parameter");
+
+            if (thrown is ArgumentException { ParamName: string name })
+            {
+                thrown.Message.ShouldBe($@"{cause} (Parameter '{name}')");
+            }
+            else
+            {
+                cause.ShouldBe(thrown.Message);
+            }
         }
 
         [Theory]

@@ -88,7 +88,8 @@ namespace Zametek.ViewModel.ProjectPlan
         /// and the reader of the desktop: no prefix RRULE:, no space before a name or around =, no part that RFC 5545 does not
         /// have, and no value out of its range. zpp passed such a rule, and the load ended with the exception of Ical.Net (from
         /// the review of the branch). Thus, the check refuses it in each mode of the calendar, as it refuses a rule that is not
-        /// allowed, and the import refuses it at its cell.
+        /// allowed, and the import refuses it at its cell. The cause has no name of a parameter of Ical.Net (see
+        /// <see cref="WithoutParameterName"/>).
         /// </summary>
         public static string? FindCalendarProblem(string? rule)
         {
@@ -102,10 +103,35 @@ namespace Zametek.ViewModel.ProjectPlan
                 _ = new RecurrencePattern(rule);
                 return null;
             }
-            catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException)
+            catch (ArgumentException ex)
+            {
+                return WithoutParameterName(ex);
+            }
+            catch (Exception ex) when (ex is FormatException or OverflowException)
             {
                 return ex.Message;
             }
+        }
+
+        /// <summary>
+        /// The message of the exception, with no name of a parameter. The runtime adds " (Parameter 'name')" to the message of
+        /// an ArgumentException that has a name of a parameter. Ical.Net gives such a name (for example name, name1 or key),
+        /// and it tells a person nothing. The runtime adds the same text to an empty message with the same name, in the
+        /// language of the user interface. Thus, the cut uses that text, and not a pattern on the text of Ical.Net.
+        /// </summary>
+        private static string WithoutParameterName(ArgumentException exception)
+        {
+            string message = exception.Message;
+
+            if (string.IsNullOrEmpty(exception.ParamName))
+            {
+                return message;
+            }
+
+            string parameterName = new ArgumentException(string.Empty, exception.ParamName).Message;
+            int index = message.LastIndexOf(parameterName, StringComparison.Ordinal);
+
+            return index < 0 || parameterName.Length == 0 ? message : message.Remove(index, parameterName.Length);
         }
 
         /// <summary>
