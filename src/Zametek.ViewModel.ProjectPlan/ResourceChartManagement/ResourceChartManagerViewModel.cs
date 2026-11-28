@@ -274,10 +274,10 @@ namespace Zametek.ViewModel.ProjectPlan
             }
 
             // A hidden resource has no series, and nor has a resource whose activities are all hidden (see IsSeriesHidden).
-            // The time axis keeps the whole project.
-            IEnumerable<ResourceSeriesModel> resourceSeries = scheduleFunction(resourceSeriesSet)
+            // When the chart has no series, it keeps its frame and the whole project on its time axis (see below).
+            List<ResourceSeriesModel> resourceSeries = [.. scheduleFunction(resourceSeriesSet)
                 .Where(x => !hidden.IsSeriesHidden(x, allocationMode))
-                .OrderBy(x => x.DisplayOrder);
+                .OrderBy(x => x.DisplayOrder)];
             int finishTime = resourceSeriesSet.ResourceSchedules.Select(x => x.FinishTime).DefaultIfEmpty().Max();
 
             BuildResourceChartXAxis(plotModel, dateTimeCalculator, finishTime, showDates, projectStart);
@@ -287,7 +287,13 @@ namespace Zametek.ViewModel.ProjectPlan
             plotModel.Legend.ShadowColor = Colors.Transparent;
             plotModel.Legend.ShadowOffset = new(0, 0);
 
-            plotModel.ShowLegend(Edge.Right);
+            // ScottPlot gives a legend at the edge of the plot a size that is not a number when it has no item. Then the
+            // plot has no area for its data, and it shows nothing: no frame and no axis. Thus, a chart with no series has
+            // no legend. Each series has a title, and so an item in the legend.
+            if (resourceSeries.Count > 0)
+            {
+                plotModel.ShowLegend(Edge.Right);
+            }
 
             var scatters = new List<Scatter>();
             var labels = new List<string>();
@@ -404,6 +410,21 @@ namespace Zametek.ViewModel.ProjectPlan
             scatters.Reverse();
             plotModel.PlottableList.AddRange(scatters);
 
+            if (scatters.Count == 0)
+            {
+                // With no series, the axes scale to a rectangle that shows nothing. It goes from the start to the finish of
+                // the project, and from 0 to 1. Thus, the time axis keeps the whole project, as it does with a series. This
+                // is also true when the user resets the chart, and when the chart shows only the line of today or of a
+                // milestone.
+                Rectangle wholeProject = plotModel.Add.Rectangle(
+                    ChartHelper.CalculateChartStartTimeXValue(0, showDates, projectStart, dateTimeCalculator),
+                    ChartHelper.CalculateChartFinishTimeXValue(finishTime, showDates, projectStart, dateTimeCalculator),
+                    0.0,
+                    1.0);
+                wholeProject.FillColor = Colors.Transparent;
+                wholeProject.LineWidth = 0;
+            }
+
             if (showToday)
             {
                 (int? intValue, _) = dateTimeCalculator.CalculateTimeAndDateTime(projectStart, today);
@@ -460,9 +481,12 @@ namespace Zametek.ViewModel.ProjectPlan
 
             IYAxis yAxis = BuildResourceChartYAxis(plotModel);
 
+            // With no series, the resource axis has the tick 0.
+            int tickCount = Math.Max(1, labels.Count);
+
             yAxis.SetTicks(
-                [.. Enumerable.Range(0, labels.Count).Select(Convert.ToDouble)],
-                [.. Enumerable.Range(0, labels.Count).Select(x => Convert.ToString(x))]);
+                [.. Enumerable.Range(0, tickCount).Select(Convert.ToDouble)],
+                [.. Enumerable.Range(0, tickCount).Select(x => Convert.ToString(x))]);
 
             plotModel.Axes.AutoScale();
 

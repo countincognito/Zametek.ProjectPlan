@@ -407,6 +407,105 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             harness.BuildResourceChart().Keys.ShouldContain(c_Stream);
         }
 
+        [Theory]
+        [InlineData(ScheduleMode.Combined, false)]
+        [InlineData(ScheduleMode.Scheduled, false)]
+        [InlineData(ScheduleMode.Unscheduled, false)]
+        [InlineData(ScheduleMode.Combined, true)]
+        public async Task ResourceChart_Given_EachResourceHiddenByItsSwitch_Then_ItKeepsItsFrameAndTheWholeProjectOnItsTimeAxis(
+            ScheduleMode scheduleMode,
+            bool showDates)
+        {
+            // Before, the chart was all white: ScottPlot gave its legend with no item a size that is not a number.
+            using Harness harness = new(IdlePlan(hiddenActivities: []));
+            harness.Core.SetResourceChartVisibility(new Dictionary<int, bool> { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true });
+            harness.Core.DisplaySettingsViewModel.ResourceChartScheduleMode = scheduleMode;
+            harness.Core.DisplaySettingsViewModel.ShowDates = showDates;
+
+            await ShouldShowAnEmptyFrame(harness);
+        }
+
+        [Fact]
+        public async Task ResourceChart_Given_EachScheduledActivityHidden_Then_ItKeepsItsFrameAndTheWholeProjectAlsoAfterAReset()
+        {
+            // In the mode Activity, the rule of IsSeriesHidden takes away each series, the Indirect one too. Only the line
+            // of milestone 8 (day 5) is left, and the axes must not scale to it alone.
+            using Harness harness = new(WithMilestone(IdlePlan(hiddenActivities: [1, 2, 3, 4, 5, 6, 7])));
+            harness.Core.DisplaySettingsViewModel.ResourceChartAllocationMode = AllocationMode.Activity;
+            harness.Core.DisplaySettingsViewModel.ResourceChartShowMilestones = true;
+
+            harness.ResourceChart.BuildResourceChartPlotModel();
+            Plot plot = harness.ResourceChart.ResourceChartPlotModel;
+            plot.GetPlottables<AnnotatedVerticalLine>().Select(x => x.Annotation).ShouldBe([@"Milestone 8 (8)"]);
+
+            // The user moves the chart, and then resets it.
+            plot.Axes.SetLimits(2, 3, 5, 6);
+            harness.ResourceChart.ResetResourceChartCommand.Execute(null);
+            AxisLimits limits = plot.Axes.GetLimits();
+            (limits.Left, limits.Right, limits.Bottom, limits.Top).ShouldBe((0.0, 7.0, 0.0, 1.0));
+
+            await ShouldShowAnEmptyFrame(harness);
+        }
+
+        [Fact]
+        public void ResourceChart_Given_OneVisibleSeries_Then_ItsAxesAndItsLegendDoNotChange()
+        {
+            // Only the Stream resource is shown: a Direct resource from day 0 to day 7, one high. These are the limits and
+            // the plottables from before the chart kept its frame with no series.
+            using Harness harness = new(WithMilestone(IdlePlan(hiddenActivities: [])));
+            harness.Core.SetResourceChartVisibility(new Dictionary<int, bool> { [1] = true, [2] = true, [3] = true, [4] = true });
+            harness.Core.DisplaySettingsViewModel.ResourceChartShowMilestones = true;
+
+            harness.BuildResourceChart().Keys.ShouldBe([c_Stream]);
+
+            Plot plot = harness.ResourceChart.ResourceChartPlotModel;
+            AxisLimits limits = plot.Axes.GetLimits();
+            (limits.Left, limits.Right, limits.Bottom, limits.Top).ShouldBe((0.0, 7.0, 0.0, 1.0));
+            plot.GetPlottables().Select(x => x.GetType()).ShouldBe([typeof(Scatter), typeof(AnnotatedVerticalLine)]);
+            plot.Legend.GetItems().Select(x => x.LabelText).ShouldBe([c_Stream]);
+        }
+
+        // The chart has no series and no legend, but it has its frame: real axis limits, the time axis of the same chart with
+        // each part shown, the resource axis from 0 to 1, and an image (the one that zpp and the server write too) that is not
+        // one flat colour.
+        private static async Task ShouldShowAnEmptyFrame(Harness harness)
+        {
+            harness.BuildResourceChart().ShouldBeEmpty();
+            AxisLimits limits = harness.ResourceChart.ResourceChartPlotModel.Axes.GetLimits();
+            int colours = await ColoursOfTheImage(harness.ResourceChart);
+
+            harness.Core.DisplaySettingsViewModel.ResourceChartShowHidden = true;
+            harness.BuildResourceChart().ShouldNotBeEmpty();
+            AxisLimits shown = harness.ResourceChart.ResourceChartPlotModel.Axes.GetLimits();
+
+            colours.ShouldBeGreaterThan(1);
+            limits.IsReal.ShouldBeTrue();
+            (limits.Left, limits.Right).ShouldBe((shown.Left, shown.Right));
+            (limits.Bottom, limits.Top).ShouldBe((0.0, 1.0));
+        }
+
+        private static async Task<int> ColoursOfTheImage(ResourceChartManagerViewModel resourceChart)
+        {
+            using var stream = new System.IO.MemoryStream();
+            await resourceChart.WriteResourceChartImageAsync(stream, ChartImageFormat.Png, 600, 300);
+            using var bitmap = SkiaSharp.SKBitmap.Decode(stream.ToArray());
+            return bitmap.Pixels.Distinct().Count();
+        }
+
+        // Milestone 8, on day 5 after activity 2, on no resource.
+        private static ProjectScenarioModel WithMilestone(ProjectScenarioModel plan) => plan with
+        {
+            DependentActivities =
+            [
+                .. plan.DependentActivities,
+                new DependentActivityModel
+                {
+                    Dependencies = [2],
+                    Activity = new ActivityModel { Id = 8, DisplayOrder = 8, Name = @"Milestone 8", Duration = 0 },
+                },
+            ],
+        };
+
         // As the grid does, when the user selects the item.
         private static void Select(System.Windows.Input.ICommand setSelected, object item) =>
             setSelected.Execute(new Avalonia.Controls.SelectionChangedEventArgs(
