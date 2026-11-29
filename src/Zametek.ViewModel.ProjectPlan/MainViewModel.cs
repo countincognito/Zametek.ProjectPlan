@@ -541,6 +541,14 @@ namespace Zametek.ViewModel.ProjectPlan
                     importModel = m_CoreViewModel.ImportProjectScenarioFile(stream, format);
                 }
 
+                // The dock of the holidays reads each rule with a reader that knows less of RFC 5545 than the calendar, and a
+                // rule that it cannot read ended the application (HolidayRuleCheck.FindReadProblem). The import then fails
+                // before it changes anything.
+                if (HolidayRuleCheck.FindImportProblem(importModel.Holidays) is string problem)
+                {
+                    throw new InvalidDataException(problem);
+                }
+
                 m_ProjectScenarioManagerViewModel.ProcessProjectScenarioImport(importModel);
             }
 
@@ -704,6 +712,8 @@ namespace Zametek.ViewModel.ProjectPlan
                     projectModel = await m_ProjectFileOpen.OpenProjectFileAsync(stream);
                 }
 
+                ThrowIfHolidaysNotAllowed(projectModel);
+
                 // First process the project. The load cascade (reset, scenario
                 // processing, compile, output builds) must not run on the UI
                 // thread, which the await above would otherwise resume on.
@@ -719,6 +729,18 @@ namespace Zametek.ViewModel.ProjectPlan
                     "Opened project {ProjectFile} in {ElapsedMilliseconds}ms",
                     filename,
                     (long)Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds);
+            }
+        }
+
+        // The desktop does no check before the load, as zpp does (PlanCheck). A holiday rule that repeats more often than each
+        // day, or too many holidays, held the open for minutes, on a pool thread that nothing can stop (from the review of
+        // src, test and pkg). A rule that the dock of the holidays cannot read ended the application. The open then fails with
+        // the message, as for a file that cannot be read.
+        private static void ThrowIfHolidaysNotAllowed(ProjectModel projectModel)
+        {
+            if (HolidayRuleCheck.FindProblem(projectModel) is string problem)
+            {
+                throw new InvalidDataException(problem);
             }
         }
 
@@ -1295,6 +1317,8 @@ namespace Zametek.ViewModel.ProjectPlan
                     projectModel = await m_ProjectFileOpen.OpenProjectFileAsync(stream);
                 }
 
+                ThrowIfHolidaysNotAllowed(projectModel);
+
                 // Off the UI thread, as each load is.
                 await Task.Run(() => m_ProjectScenarioManagerViewModel.ProcessProject(projectModel));
 
@@ -1670,9 +1694,11 @@ namespace Zametek.ViewModel.ProjectPlan
             try
             {
                 var about = new StringBuilder();
-                about.AppendLine($"{Resource.ProjectPlan.Labels.Label_Version} {Resource.ProjectPlan.Labels.Label_AppVersion}");
+                about.AppendLine($"{Resource.ProjectPlan.Labels.Label_Version} {AppVersion.Text}");
                 about.AppendLine();
                 about.AppendLine($"{Resource.ProjectPlan.Labels.Label_Copyright}, {Resource.ProjectPlan.Labels.Label_Author}");
+                about.AppendLine();
+                about.AppendLine(Resource.ProjectPlan.Messages.Message_ThirdPartyNotices);
 
                 await m_DialogService.ShowInfoAsync(
                     title: Resource.ProjectPlan.Titles.Title_ProjectPlan,
@@ -1733,7 +1759,7 @@ namespace Zametek.ViewModel.ProjectPlan
                                 scenario = scenarioTitle;
                             }
 
-                            newTitle = $@"{(projectHasChanges ? "*" : string.Empty)}{(string.IsNullOrWhiteSpace(projectTitle) ? Resource.ProjectPlan.Titles.Title_UntitledProject : projectTitle)} - {scenario} - {Resource.ProjectPlan.Titles.Title_ProjectPlan} {Resource.ProjectPlan.Labels.Label_AppVersion}";
+                            newTitle = $@"{(projectHasChanges ? "*" : string.Empty)}{(string.IsNullOrWhiteSpace(projectTitle) ? Resource.ProjectPlan.Titles.Title_UntitledProject : projectTitle)} - {scenario} - {Resource.ProjectPlan.Titles.Title_ProjectPlan} {AppVersion.Text}";
                         }
 
                         return newTitle;

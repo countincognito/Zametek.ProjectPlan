@@ -250,15 +250,6 @@ namespace Zametek.Resource.ProjectPlan {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to 0.11.0-beta.2.
-        /// </summary>
-        public static string Label_AppVersion {
-            get {
-                return ResourceManager.GetString("Label_AppVersion", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to R. M. Bennett-Lovsey.
         /// </summary>
         public static string Label_Author {
@@ -1150,6 +1141,15 @@ namespace Zametek.Resource.ProjectPlan {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Hidden.
+        /// </summary>
+        public static string Label_IsHiddenFromCharts {
+            get {
+                return ResourceManager.GetString("Label_IsHiddenFromCharts", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Disabled.
         /// </summary>
         public static string Label_IsInactive {
@@ -1309,6 +1309,15 @@ namespace Zametek.Resource.ProjectPlan {
         public static string Label_Off {
             get {
                 return ResourceManager.GetString("Label_Off", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to OK.
+        /// </summary>
+        public static string Label_Ok {
+            get {
+                return ResourceManager.GetString("Label_Ok", resourceCulture);
             }
         }
         

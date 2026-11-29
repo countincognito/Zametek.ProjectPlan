@@ -174,9 +174,6 @@
   <data name="Label_AppName" xml:space="preserve">
     <value>projectplan.net</value>
   </data>
-  <data name="Label_AppVersion" xml:space="preserve">
-    <value>0.11.0-beta.2</value>
-  </data>
   <data name="Label_Author" xml:space="preserve">
     <value>R. M. Bennett-Lovsey</value>
   </data>
@@ -332,6 +329,9 @@
   </data>
   <data name="Label_IsExplicitTarget" xml:space="preserve">
     <value>Explicit Target</value>
+  </data>
+  <data name="Label_IsHiddenFromCharts" xml:space="preserve">
+    <value>Hidden</value>
   </data>
   <data name="Label_IsInactive" xml:space="preserve">
     <value>Disabled</value>
@@ -944,5 +944,8 @@
   </data>
   <data name="Label_RecoveryCopyDelete" xml:space="preserve">
     <value>Delete</value>
+  </data>
+  <data name="Label_Ok" xml:space="preserve">
+    <value>OK</value>
   </data>
 </root>

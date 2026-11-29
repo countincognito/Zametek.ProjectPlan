@@ -196,6 +196,15 @@ namespace Zametek.Resource.ProjectPlan {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The chart has no size yet, because the screen has not shown it. Show the chart, and then save its image again..
+        /// </summary>
+        public static string Message_ChartHasNoSize {
+            get {
+                return ResourceManager.GetString("Message_ChartHasNoSize", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Copying the chart image to the clipboard failed. Use Save As instead..
         /// </summary>
         public static string Message_ClipboardCopyFailed {
@@ -439,6 +448,24 @@ namespace Zametek.Resource.ProjectPlan {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to "{0}" is not a date that the application takes. A date must be from {1} to {2}..
+        /// </summary>
+        public static string Message_ImportDateOutOfRange {
+            get {
+                return ResourceManager.GetString("Message_ImportDateOutOfRange", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to "{0}" is too far from the project start. A date must be within {1:N0} days of ProjectStart..
+        /// </summary>
+        public static string Message_ImportDateTooFarFromStart {
+            get {
+                return ResourceManager.GetString("Message_ImportDateTooFarFromStart", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The title "{0}" is also the title of column {1}..
         /// </summary>
         public static string Message_ImportDuplicateColumn {
@@ -471,6 +498,33 @@ namespace Zametek.Resource.ProjectPlan {
         public static string Message_ImportFirstProblemsListed {
             get {
                 return ResourceManager.GetString("Message_ImportFirstProblemsListed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to "{0}" is not a holiday rule that the calendar takes. A rule must repeat each day or less often (FREQ=DAILY, WEEKLY, MONTHLY or YEARLY), with no BYHOUR, BYMINUTE or BYSECOND..
+        /// </summary>
+        public static string Message_ImportHolidayRuleNotAllowed {
+            get {
+                return ResourceManager.GetString("Message_ImportHolidayRuleNotAllowed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to "{0}" is not a holiday rule that the calendar can read: {1}.
+        /// </summary>
+        public static string Message_ImportHolidayRuleUnreadable {
+            get {
+                return ResourceManager.GetString("Message_ImportHolidayRuleUnreadable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The file cannot be imported. The holiday "{0}" has the rule "{1}", which the application cannot read: {2}.
+        /// </summary>
+        public static string Message_ImportHolidayRuleNotReadable {
+            get {
+                return ResourceManager.GetString("Message_ImportHolidayRuleNotReadable", resourceCulture);
             }
         }
         
@@ -579,6 +633,15 @@ namespace Zametek.Resource.ProjectPlan {
         public static string Message_ImportProblemsFound {
             get {
                 return ResourceManager.GetString("Message_ImportProblemsFound", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to "{0}" is not a project start that the calendar takes. A project must start from {1} to {2}..
+        /// </summary>
+        public static string Message_ImportProjectStartOutOfRange {
+            get {
+                return ResourceManager.GetString("Message_ImportProjectStartOutOfRange", resourceCulture);
             }
         }
         
@@ -856,6 +919,15 @@ namespace Zametek.Resource.ProjectPlan {
                 return ResourceManager.GetString("Message_OptionRequiredWithOption", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} takes a width and a height of 1 pixel or more..
+        /// </summary>
+        public static string Message_OptionSizeMustBePositive {
+            get {
+                return ResourceManager.GetString("Message_OptionSizeMustBePositive", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to {0} and {1} are only valid with {2}..
@@ -939,11 +1011,47 @@ namespace Zametek.Resource.ProjectPlan {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to must repeat each day or less often (FREQ=DAILY, WEEKLY, MONTHLY or YEARLY), with no BYHOUR, BYMINUTE or BYSECOND.
+        /// </summary>
+        public static string Message_PlanHolidayRuleNotAllowed {
+            get {
+                return ResourceManager.GetString("Message_PlanHolidayRuleNotAllowed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to is not a rule that the calendar can read: {0}.
+        /// </summary>
+        public static string Message_PlanHolidayRuleUnreadable {
+            get {
+                return ResourceManager.GetString("Message_PlanHolidayRuleUnreadable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to holidays.
+        /// </summary>
+        public static string Message_PlanHolidays {
+            get {
+                return ResourceManager.GetString("Message_PlanHolidays", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Values or counts outside the supported limits:.
         /// </summary>
         public static string Message_PlanLimitsExceeded {
             get {
                 return ResourceManager.GetString("Message_PlanLimitsExceeded", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to makes the node a parent of itself.
+        /// </summary>
+        public static string Message_PlanNodeCycle {
+            get {
+                return ResourceManager.GetString("Message_PlanNodeCycle", resourceCulture);
             }
         }
 
@@ -1011,6 +1119,33 @@ namespace Zametek.Resource.ProjectPlan {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The file cannot be opened. The holiday "{0}" of the scenario "{1}" has the rule "{2}". A rule must repeat each day or less often (FREQ=DAILY, WEEKLY, MONTHLY or YEARLY), with no BYHOUR, BYMINUTE or BYSECOND..
+        /// </summary>
+        public static string Message_ProjectHolidayRuleNotAllowed {
+            get {
+                return ResourceManager.GetString("Message_ProjectHolidayRuleNotAllowed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The file cannot be opened. The holiday "{0}" of the scenario "{1}" has the rule "{2}", which the application cannot read: {3}.
+        /// </summary>
+        public static string Message_ProjectHolidayRuleNotReadable {
+            get {
+                return ResourceManager.GetString("Message_ProjectHolidayRuleNotReadable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The file cannot be opened. The scenario "{0}" has {1} holidays, and the calendar takes {2} at most..
+        /// </summary>
+        public static string Message_ProjectTooManyHolidays {
+            get {
+                return ResourceManager.GetString("Message_ProjectTooManyHolidays", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The application ended before it saved the changes to {0}, and it kept a copy from {1}. Open the copy to go on with it: no file changes until you save. "{2}" keeps the copy, and the application asks again at its next start..
         /// </summary>
         public static string Message_RecoveryCopyFound {
@@ -1043,6 +1178,15 @@ namespace Zametek.Resource.ProjectPlan {
         public static string Message_ServeAllowHostNotValid {
             get {
                 return ResourceManager.GetString("Message_ServeAllowHostNotValid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} ({1}) is {2}, and it must be more than MaxJobs ({3}) and MaxQueue ({4}) together. The server closes a connection above {0} with no answer, and a request that waits for a job then gets no 503 with Retry-After..
+        /// </summary>
+        public static string Message_ServeConnectionsNotAboveJobs {
+            get {
+                return ResourceManager.GetString("Message_ServeConnectionsNotAboveJobs", resourceCulture);
             }
         }
 
@@ -1133,6 +1277,15 @@ namespace Zametek.Resource.ProjectPlan {
         public static string Message_SimulationStatisticsTooEarly {
             get {
                 return ResourceManager.GetString("Message_SimulationStatisticsTooEarly", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The licenses of the software of other parties are in the file THIRD-PARTY-NOTICES.txt, in the folder of the application..
+        /// </summary>
+        public static string Message_ThirdPartyNotices {
+            get {
+                return ResourceManager.GetString("Message_ThirdPartyNotices", resourceCulture);
             }
         }
 
@@ -1682,6 +1835,15 @@ namespace Zametek.Resource.ProjectPlan {
                 return ResourceManager.GetString("Message_ServerAnswerNotValid", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The answer of the server at {0} is larger than zpp reads ({1} MB at most): {2}.
+        /// </summary>
+        public static string Message_ServerAnswerTooLarge {
+            get {
+                return ResourceManager.GetString("Message_ServerAnswerTooLarge", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to zpp serve imports .xlsx files only: to import {0}, run zpp without {1}..
@@ -2185,6 +2347,15 @@ namespace Zametek.Resource.ProjectPlan {
         public static string Message_SplashScreenLoading {
             get {
                 return ResourceManager.GetString("Message_SplashScreenLoading", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The application cannot start: {0}.
+        /// </summary>
+        public static string Message_StartupFailed {
+            get {
+                return ResourceManager.GetString("Message_StartupFailed", resourceCulture);
             }
         }
         

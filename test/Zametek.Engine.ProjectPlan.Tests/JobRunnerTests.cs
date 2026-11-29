@@ -274,6 +274,53 @@ namespace Zametek.Engine.ProjectPlan.Tests
         }
 
         [Fact]
+        public async Task RunAsync_Given_ATrackedNodeThatIsItsOwnParent_Then_ProjectNotReadableAndNoWaitForEver()
+        {
+            // The path of a tracked node went from parent to parent with no end, under the lock of the scenario manager (from
+            // the review of src, test and pkg).
+            await using ServiceProvider services = BuildServices();
+            JObject plan = JObject.Parse(File.ReadAllText(AssetPath(@"two-scenarios.zpp")));
+            plan[@"Nodes"]![0]![@"ParentId"] = s_AlphaId.ToString();
+            await using var input = new MemoryStream(Encoding.UTF8.GetBytes(plan.ToString()));
+
+            Task<JobResult> run = services.GetRequiredService<JobRunner>().RunAsync(new JobRequest { Input = input, CompileTracked = true }, new MemoryJobSink());
+            (await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(60)))).ShouldBe(run, @"the job did not end");
+
+            ProjectNotReadableException ex = await Should.ThrowAsync<ProjectNotReadableException>(() => run);
+            ex.PlanProblems.ShouldNotBeNull().Select(x => (x.Pointer, x.Code)).ShouldBe([(@"/Nodes/0/ParentId", @"notAllowed")]);
+        }
+
+        [Fact]
+        public async Task ListScenariosAsync_Given_TwoNodesWithOneId_Then_ProjectNotReadableAtTheSecond()
+        {
+            // The list made a dictionary of the nodes by id, and it threw ArgumentException: the server answered 500, and zpp
+            // gave exit code 1 with the text of .NET (from the review of src, test and pkg).
+            await using ServiceProvider services = BuildServices();
+            JObject plan = JObject.Parse(File.ReadAllText(AssetPath(@"two-scenarios.zpp")));
+            plan[@"Nodes"]![1]![@"Id"] = s_AlphaId.ToString();
+            await using var input = new MemoryStream(Encoding.UTF8.GetBytes(plan.ToString()));
+
+            ProjectNotReadableException ex = await Should.ThrowAsync<ProjectNotReadableException>(
+                () => services.GetRequiredService<JobRunner>().ListScenariosAsync(input));
+
+            ex.PlanProblems.ShouldNotBeNull().Select(x => (x.Pointer, x.Code)).ShouldBe([(@"/Nodes/1/Id", @"duplicateId")]);
+        }
+
+        [Fact]
+        public async Task ListScenariosAsync_Given_AProblemOfAScenarioOnly_Then_ListsTheScenarios()
+        {
+            // The list loads no scenario, and so only a problem of the nodes stops it.
+            await using ServiceProvider services = BuildServices();
+            JObject plan = JObject.Parse(File.ReadAllText(AssetPath(@"two-scenarios.zpp")));
+            plan[@"Files"]![0]![@"Scenario"]![@"DisplaySettings"]![@"NonWorkingDayMode"] = 7;
+            await using var input = new MemoryStream(Encoding.UTF8.GetBytes(plan.ToString()));
+
+            IReadOnlyList<ScenarioSummary> scenarios = await services.GetRequiredService<JobRunner>().ListScenariosAsync(input);
+
+            scenarios.Select(x => x.Id).ShouldBe([s_AlphaId, s_BetaId]);
+        }
+
+        [Fact]
         public async Task RunAsync_Given_ATrackedScenarioThatTheCheckRefuses_Then_ItHasNoMetricsAndTheJobGoesOn()
         {
             // The job loaded each tracked scenario, and a tracked scenario that the load could not get past stopped the job.
@@ -529,6 +576,36 @@ namespace Zametek.Engine.ProjectPlan.Tests
 
             thrown.ShouldBeAssignableTo(kind);
             thrown.ShouldNotBeOfType<ProjectNotReadableException>();
+        }
+
+        [Fact]
+        public async Task RunAsync_Given_AnActivityThatIsHiddenFromTheCharts_Then_TheImageOfTheGanttChartHasNoBarOfIt()
+        {
+            // The images of a job come from the view models of the application, and so they follow the switches that hide
+            // parts of the plan with no more work: zpp, and the server, which runs the same jobs.
+            await using ServiceProvider services = BuildServices();
+
+            async Task<string> GanttChartAsync(bool hide)
+            {
+                JObject plan = JObject.Parse(await File.ReadAllTextAsync(AssetPath(@"estimated.zpp")));
+                string current = (string)plan[@"Current"]!;
+                JToken docs = plan[@"Files"]!
+                    .Single(x => (string)x[@"NodeId"]! == current)[@"Scenario"]![@"DependentActivities"]!
+                    .Single(x => (string)x[@"Activity"]![@"Name"]! == @"Docs")[@"Activity"]!;
+                docs[@"IsHiddenFromCharts"] = hide;
+                await using var input = new MemoryStream(Encoding.UTF8.GetBytes(plan.ToString()));
+                var sink = new MemoryJobSink();
+
+                JobResult result = await services.GetRequiredService<JobRunner>().RunAsync(
+                    new JobRequest { Input = input, GanttChart = new ChartOutputRequest(ChartImageFormat.Svg, 800, 600) },
+                    sink);
+
+                result.Status.ShouldBe(JobStatus.Succeeded);
+                return Encoding.UTF8.GetString(sink[JobOutput.GanttChart]);
+            }
+
+            (await GanttChartAsync(hide: false)).ShouldContain(@"Docs (");
+            (await GanttChartAsync(hide: true)).ShouldNotContain(@"Docs (");
         }
 
         [Fact]
@@ -812,8 +889,10 @@ namespace Zametek.Engine.ProjectPlan.Tests
         [Fact]
         public async Task RunAsync_Given_CancellationWhileThePlanIsRead_Then_ItIsReadAndNotCompiled()
         {
-            // A job that asks only for the metrics would have them once it compiled, so throwing shows it never did.
-            await using ServiceProvider services = BuildServices();
+            // The check after the load stops the job, and so the compile never starts.
+            CompileRecordingOutputManagerViewModel? outputs = null;
+            await using ServiceProvider services = BuildServices(x => x.AddScoped<IOutputManagerViewModel>(provider =>
+                outputs = new CompileRecordingOutputManagerViewModel(ActivatorUtilities.CreateInstance<OutputManagerViewModel>(provider))));
             using var cancellation = new CancellationTokenSource();
             using var input = new CancellingStream(await File.ReadAllBytesAsync(AssetPath(@"two-scenarios.zpp")), cancellation);
 
@@ -821,6 +900,7 @@ namespace Zametek.Engine.ProjectPlan.Tests
                 () => services.GetRequiredService<JobRunner>().RunAsync(new JobRequest { Input = input }, new MemoryJobSink(), cancellation.Token));
 
             input.Position.ShouldBe(input.Length);
+            outputs.ShouldNotBeNull().HasCompiled.ShouldBeFalse();
         }
 
         [Fact]
@@ -882,9 +962,11 @@ namespace Zametek.Engine.ProjectPlan.Tests
         }
 
         [Fact]
-        public async Task RunAsync_Given_CancellationWhileTheLastOutputIsProduced_Then_TheJobCompletes()
+        public async Task RunAsync_Given_CancellationWhileTheLastOutputIsProduced_Then_ItIsProducedAndTheJobStops()
         {
-            // Once the last output is under way there is no step left to stop before.
+            // The last output under way is finished and handed over, and then the job stops with no result. A calendar that
+            // the cancel stopped counts each day that remains as a working day (DateTimeCalculator.WorkCancellation), and so
+            // the dates of that output and of the metrics can be wrong. Before, the job completed with them.
             await using ServiceProvider services = BuildServices();
             using var cancellation = new CancellationTokenSource();
             JobOutput last = Enum.GetValues<JobOutput>().Last();
@@ -899,10 +981,40 @@ namespace Zametek.Engine.ProjectPlan.Tests
                 },
             };
 
-            (JobResult result, _) = await RunAsync(services.GetRequiredService<JobRunner>(), @"two-scenarios.zpp", EveryOutput, sink, cancellation.Token);
+            await Should.ThrowAsync<OperationCanceledException>(
+                () => RunAsync(services.GetRequiredService<JobRunner>(), @"two-scenarios.zpp", EveryOutput, sink, cancellation.Token));
 
-            result.Status.ShouldBe(JobStatus.Succeeded);
             sink.Outputs.Select(x => x.Output).ShouldBe(Enum.GetValues<JobOutput>());
+            sink.Messages.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task RunAsync_Given_CancellationWhileAJobWithNoOutputIsCompiled_Then_TheJobStopsWithNoResult()
+        {
+            // A job that asks only for the metrics has no step after its compile. It stops before it gives its metrics,
+            // because a calendar that the cancel stopped can give them wrong dates.
+            using var cancellation = new CancellationTokenSource();
+            await using ServiceProvider services = BuildServices(x => x.AddScoped<IOutputManagerViewModel>(provider =>
+                new CancellingOutputManagerViewModel(ActivatorUtilities.CreateInstance<OutputManagerViewModel>(provider), cancellation, new CompileTail())));
+
+            await Should.ThrowAsync<OperationCanceledException>(
+                () => RunAsync(services.GetRequiredService<JobRunner>(), @"two-scenarios.zpp", input => new JobRequest { Input = input }, cancellationToken: cancellation.Token));
+        }
+
+        [Fact]
+        public async Task RunAsync_Given_CancellationWhileAPlanWithErrorsIsCompiled_Then_TheJobStopsWithNoResult()
+        {
+            // The errors of a compile come from a calendar too: a calendar that the cancel stopped finds no run of days
+            // off, and so a plan with no working day gets no P0080.
+            using var cancellation = new CancellationTokenSource();
+            await using ServiceProvider services = BuildServices(x => x.AddScoped<IOutputManagerViewModel>(provider =>
+                new CancellingOutputManagerViewModel(ActivatorUtilities.CreateInstance<OutputManagerViewModel>(provider), cancellation, new CompileTail())));
+            var sink = new MemoryJobSink();
+
+            await Should.ThrowAsync<OperationCanceledException>(
+                () => RunAsync(services.GetRequiredService<JobRunner>(), @"broken-dependency.zpp", EveryOutput, sink, cancellation.Token));
+
+            sink.Outputs.ShouldBeEmpty();
         }
 
         [Fact]
@@ -1109,6 +1221,34 @@ namespace Zametek.Engine.ProjectPlan.Tests
                 outputs.BuildCompilationOutput();
                 cancellation.Cancel();
                 tail.Start();
+            }
+
+            public void StartSubscriptions() => outputs.StartSubscriptions();
+
+            public void KillSubscriptions() => outputs.KillSubscriptions();
+
+            public void Dispose() => outputs.Dispose();
+        }
+
+        // The output manager as the job sees it, which records that the job compiled: the job builds the compilation output
+        // itself, once, right after it compiles (see CancellingOutputManagerViewModel).
+        private sealed class CompileRecordingOutputManagerViewModel(IOutputManagerViewModel outputs)
+            : IOutputManagerViewModel
+        {
+            public bool HasCompiled { get; private set; }
+
+            public bool IsBusy => outputs.IsBusy;
+
+            public bool HasStaleOutputs => outputs.HasStaleOutputs;
+
+            public bool HasCompilationErrors => outputs.HasCompilationErrors;
+
+            public string CompilationOutput => outputs.CompilationOutput;
+
+            public void BuildCompilationOutput()
+            {
+                outputs.BuildCompilationOutput();
+                HasCompiled = true;
             }
 
             public void StartSubscriptions() => outputs.StartSubscriptions();

@@ -14,7 +14,7 @@ Compile a plan and print its metrics:
 zpp -i plan.zpp
 ```
 
-Make chart and graph images. A size is `<width>:<height>` in pixels:
+Make chart and graph images. A size is `<width>:<height>` in pixels, and each side is 1 pixel or more:
 
 ```
 zpp -i plan.zpp --gantt-directory out --gantt-size 1200:800 --gantt-format png --arrow-directory out --arrow-format svg --scenario-chart-directory out --scenario-chart-size 1200:800
@@ -82,7 +82,9 @@ Activities!C2 (Duration, Design the wall): "soon" is not a whole number.
 Activities!C3 (Duration, Build the wall): "later" is not a whole number.
 ```
 
-A blank cell is not a problem. It gives the default of its column. A cell is a problem when it holds a value that is not of the kind of its column. Examples are text in a column of numbers, a number in a column of true and false values, and an error of Excel such as `#N/A`. A row is also a problem when its `Id` is blank or is the `Id` of an earlier row, and when a row of a tracker sheet is for an activity that the workbook does not have. A column or a sheet that `zpp` does not know is not a problem: `zpp` does not read it. Thus, you can add columns and sheets to a workbook that `zpp` exported, and import it again. `zpp` keeps the first 10000 problems and counts the others. The last line says how many there are.
+A blank cell is not a problem. It gives the default of its column. A cell is a problem when it holds a value that is not of the kind of its column. Examples are text in a column of numbers, a number in a column of true and false values, and an error of Excel such as `#N/A`. A row is also a problem when its `Id` is blank or is the `Id` of an earlier row, and when a row of a tracker sheet is for an activity that the workbook does not have. A date is a problem when the calendar cannot count to it, as in a project file (refer to [What zpp checks before the load](PROJECT-FILE.md#what-zpp-checks-before-the-load)).
+
+A column or a sheet that `zpp` does not know is not a problem: `zpp` does not read it. Thus, you can add columns and sheets to a workbook that `zpp` exported, and import it again. `zpp` keeps the first 10000 problems and counts the others. The last line says how many there are.
 
 The import reads a workbook up to three limits. They stop a small file that says that it holds a very large sheet. A workbook above a limit is one problem, and the import stops at once:
 
@@ -91,6 +93,8 @@ The import reads a workbook up to three limits. They stop a small file that says
 - The workbook has more than 10 million cells to read. The import reads the titles, and each row up to its last value.
 
 A formula is its result, and a date cell is its date. A number that you type as text is read as the culture of the computer writes numbers, and without a thousands separator: in a culture where a comma is the decimal mark, `1,5` is 1.5 and `1.5` is a problem.
+
+A cell of a workbook holds 32,767 characters. An Excel export cuts a longer text, for example a long note, and ends it with an ellipsis (`…`). An import of that workbook then gives the shorter text.
 
 For the full list of options, enter `zpp --help`. For the options of the server, enter `zpp serve --help`. To show the version of `zpp`, enter `zpp --version`. The exports of charts and graphs use the display settings that the plan file holds. The theme is an exception: use `--base-theme Dark` for dark output.
 
@@ -107,6 +111,15 @@ For the full list of options, enter `zpp --help`. For the options of the server,
 A value comes after its option, or after `=`. This is the same for the long and the short form of an option. These four forms are the same: `--output plan.zpp`, `--output=plan.zpp`, `-o plan.zpp` and `-o=plan.zpp`. A value that starts with `-` goes after `=`, for example `--scenario=-draft` or `-s=-draft`. Without `=`, `zpp` reads the value as an option. A negative number is an exception, and it does not need `=`.
 
 `zpp` writes text in these places: the standard output (not the `--help` text), the saved plan files, and the GraphML and Dot exports. In all of them, each line ends with `\n` on every platform. Thus, the line endings are the same on all operating systems. The desktop application saves plan files and exports GraphML and Dot in the same way.
+
+`zpp` writes the standard output and the standard error stream in the encoding of the console. The saved plan files and the exports are always UTF-8.
+
+On Linux and macOS, the encoding of the terminal is usually UTF-8. On Windows, the encoding is the code page of the console, for example 850. A shell then reads the text in that code page. Thus, a name with a letter that the code page does not have shows as `?`, also in a file that `> file` writes. To get UTF-8, set the console to UTF-8 before you start `zpp`:
+
+- In the command prompt, enter `chcp 65001`.
+- In PowerShell, enter `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()`.
+
+On 2026-11-23, with the console at code page 65001, `zpp` gave each name correctly in the command prompt and in PowerShell 5.1. `zpp` does not set UTF-8 itself. PowerShell reads the output of a program in the code page of the console. With UTF-8 from `zpp`, PowerShell then shows each letter that is not ASCII incorrectly.
 
 A watchdog controls each compilation. The option `--compile-timeout` gives the watchdog a budget in milliseconds. The default is 5000. If a compilation uses more time than the budget, the watchdog cancels it, and `zpp` exits with code 4.
 
@@ -217,9 +230,9 @@ The exit codes are a contract for scripts and CI gates. The test suite `Zametek.
 | 5 | `zpp` sent the run to a server, and the server did not run it (refer to [Send runs to a server](#send-runs-to-a-server)) |
 | 130 | A person stopped the run with Ctrl+C, or a program stopped it with `SIGTERM` (refer to [Stop a run](#stop-a-run)). This is the code that a shell gives to a program that Ctrl+C stopped (128 + 2). |
 
-A tracked scenario that does not compile does not change the exit code. `zpp --compile-tracked` writes its errors on the standard error stream, and its metrics are empty.
+A tracked scenario that does not compile does not change the exit code. `zpp --compile-tracked` writes its errors on the standard error stream, and its metrics are empty. This also applies to a tracked scenario whose compilation uses more time than `--compile-timeout` gives: its error has the code `compilationTimedOut`. Only the scenario that `zpp` loads gives exit code 4.
 
-A plan that is out of the limits of the compiler also gives exit code 3 (`P0080`). The limits are 2,000 activities, 1,000 resources, 100 work streams, and 100,000 days for each duration and each time. `zpp` counts the activities, the active resources and the work streams before it loads the plan, for a project file and for an import. A calendar with no working day in 366 days in a row also gives `P0080` (refer to [The calendar](PROJECT-FILE.md#the-calendar)).
+A plan that is out of the limits of the compiler also gives exit code 3 (`P0080`). The limits are 2,000 activities, 1,000 resources, 100 work streams, 1,000 holidays, and 100,000 days for each duration and each time. `zpp` counts these items before it loads the plan, for a project file and for an import. It counts only the active resources. A calendar with no working day in 366 days in a row also gives `P0080` (refer to [The calendar](PROJECT-FILE.md#the-calendar)).
 
 A chart, a graph or a file of the simulation can be impossible to write, for example because another program has the file open. This does not stop the run. `zpp` writes the error to the standard error stream, and it still makes the other outputs and prints the metrics. Then the run exits with code 1.
 
@@ -228,10 +241,12 @@ A chart, a graph or a file of the simulation can be impossible to write, for exa
 Press Ctrl+C to stop a run of `zpp`. A `SIGTERM` has the same effect. `zpp` then does this:
 
 1. `zpp` writes `Stopping after the step that is in progress. Press Ctrl+C again to stop at once.` to the standard error stream. It does not stop in the middle of a step. A step is the read of the plan, the compilation, the simulation, or the write of one output.
-2. The run stops before the next step. A simulation is the exception, because it stops between two chunks of its iterations. This takes a fraction of a second, also for a simulation of a million iterations.
+2. The run stops before the next step. A simulation is the exception, because it stops between two chunks of its iterations. This takes a fraction of a second, also for a simulation of a million iterations. The read of a plan with a custom calendar is another exception. Its calendar stops the count of the holidays, and the run stops after the read. After the last step, the run stops too.
 3. `zpp` writes `The run was cancelled.` to the standard error stream. It does not print the metrics, and it exits with code 130.
 
 A file that `zpp` wrote before the stop stays where it is. Each of these files is complete, because `zpp` writes one output at a time and does not stop in the middle of one. `zpp` writes each file to a temporary file first (`<name>.tmp`, in the same folder). That file then takes the place of the old one. Thus, a write that fails leaves the old file as it was. The project (`-o`) and the workbook (`-x`) come after the simulation, and thus a run that you stop in the simulation does not write them.
+
+With a custom calendar, the file of the step that was in progress can have wrong dates, because its calendar stops at once.
 
 Press Ctrl+C a second time to stop `zpp` at once. The system then ends the process, and the exit code is the one that your system gives to a program that Ctrl+C ended. A file that `zpp` was writing at that time can be incomplete.
 
@@ -271,9 +286,11 @@ To use a server by default, set `ZPP_SERVER` and do not use the option `--server
 
 - The value of `--server` is the `http` or `https` address of the server. The address can have a path, if a reverse proxy puts the server under a path. The value can also be `unix:` and the path of the socket of the server: `--server unix:/tmp/zpp.sock`, or on Windows `--server unix:C:\tmp\zpp.sock` (refer to [On a Unix domain socket](#on-a-unix-domain-socket)). For HTTPS, `zpp` trusts the certificates that this computer trusts.
 - If a server needs an API key, `zpp` gets the key from `ZPP_API_KEY` or from the file that `--api-key-file` gives. `zpp` never gets the key directly from the command line.
+- `zpp` sends the key to each server that `--server` or `ZPP_SERVER` gives. The key does not belong to one address. Thus, `ZPP_API_KEY` can have the key of one server. A run with `--server` and the address of a second server then sends that key to the second server. For a second server, give its own key with `--api-key-file`.
 - `zpp` does not send the key over plain `http` to a server on a different computer. Each computer on the way can read such a key. Thus, the run ends with a usage error (exit code 2). Use an `https` address. If the network between the two computers is private, for example between two containers, the option `--allow-key-over-http` lets `zpp` send the key.
 - `zpp` connects directly to a server on this computer or on a socket. It does not use a proxy that the environment gives (`http_proxy`), because the key and the plan must stay on this computer. For a server on a different computer, `zpp` uses that proxy.
 - `zpp` does not follow a redirect. If the server, or a proxy in front of it, answers with a redirect, the run ends with exit code 5. The message gives the new address. Give that address to `--server`.
+- `zpp` reads an answer of 1 GB at most. A larger answer ends the run with exit code 5. A large answer is usually an answer with many images in `Bmp` format.
 - Each request has a time limit. The limit includes the upload of the plan and the download of the answer. If the server gives no complete answer in that time, the run ends with exit code 5. Thus, a server that accepts a connection and then stays silent does not hold `zpp`.
 - The option `--server-timeout` gives the time limit in milliseconds. The value `0` means no time limit. Give the option more time than a job can wait and run on the server (refer to [Limits](#limits)).
 - Without the option, `zpp` calculates the time limit from the limits of the server. Before the job, it asks the server for them one time (`GET /v1/info`). The time of one job is `jobTimeout + maxCompileTimeout`, because a job that reaches its time limit ends its compile first. `zpp` multiplies that time by `maxQueue ÷ maxJobs + 1`, with the division rounded up: the jobs in front in the queue, and the job itself. Then it adds a margin of 10%, and not less than 30 seconds.
@@ -350,6 +367,7 @@ When the server cannot answer a request, it sends a problem in `application/prob
 | ----- | ------- | ------ | ------- |
 | Jobs at once | The number of processors | `--max-jobs` | `MaxJobs` |
 | Jobs that wait for another job to finish | Twice the jobs at once | `--max-queue` | `MaxQueue` |
+| Connections at once | 100, or more for many jobs (see below) | `--max-connections` | `MaxConnections` |
 | Largest request, in MB | 50 | `--max-upload` | `MaxUploadMegabytes` |
 | Largest chart, in pixels | 5000 x 5000 | `--max-chart-size <width>:<height>` | `MaxChartWidth`, `MaxChartHeight` |
 | Iterations of the simulation of a project that the server runs | 100000 (the maximum is 1000000) | `--max-simulation-iterations` | `MaxSimulationIterations` |
@@ -373,7 +391,13 @@ Each way overrides the one before it. The server reads the file one time, when i
 
 The file holds limits only. If it has a name that is not the setting of a limit, the server does not start. The message gives the name and the settings. Thus, a setting with a wrong letter cannot leave the default in place without a message. The letter case of a name is not important.
 
+The server closes a connection above `MaxConnections` at once, and the client gets no answer. The limit counts each connection. This includes a connection that waits for a free place of a job, and a connection to a path that needs no API key. Thus, a limit that you give must be more than the jobs at once and the jobs that wait together. If it is not, the server does not start, and the message gives the three values. Without this, a client that waits for a free place got no answer, and no `503` with `Retry-After`.
+
+If you do not give `MaxConnections`, the limit is 100, or more on a computer with many processors: twice `MaxJobs`, plus `MaxQueue`, plus 10. Each job that runs gets two connections: one for the job and one for a request of its status. Each job that waits gets one connection. The probes and the description of the API get 10. With the defaults of `MaxJobs` and `MaxQueue`, the limit is more than 100 on a computer with 23 processors or more.
+
 `GET /v1/info` gives the limits that a server uses. It gives times as ISO 8601 durations (`"jobTimeout": "PT2M"`). The time of a job starts when the server starts to read the request, and so it includes the upload.
+
+The server keeps each request in memory, up to the largest request. It writes no part of a request to the disk. Thus, give the server memory for the largest request of each job that runs at once. The server reads the request of a job that waits only when the job starts.
 
 The server checks the time of a job between the steps of the job. Thus, a step that is in progress, such as a compile or the drawing of a chart, ends first. A simulation is the exception: it stops between two groups of its iterations, and the job stops with it. Each iteration schedules the resources again, and it costs about as much as a compilation. Thus, the time of a job (`--job-timeout`) is the limit for a simulation of a large plan, and the limit for the iterations is the limit for a simulation of a small plan. A job cannot disable its compile timeout, but `zpp` can.
 
@@ -400,6 +424,7 @@ zpp serve --listen https://0.0.0.0:9771 --certificate server.pfx --api-key-file 
 - Each request to `/v1` must then have the key in the header `Authorization: Bearer <key>`. `curl` can read this header from a file with `-H @key-header.txt`. Thus, the key is not on a command line, where other users of the computer can read it.
 - The health endpoints need no key, and thus a load balancer can ask them. The description of the API and the schema of a project file also need no key. A tool reads them before it has the key.
 - An `https` address needs `--certificate`. The value is a `.pfx` or `.p12` file, or a `.pem` or `.crt` file. If a `.pfx` or `.p12` file has a password, put the password in `ZPP_CERTIFICATE_PASSWORD`. If the key of a `.pem` or `.crt` file is in a different file, give that file with `--certificate-key`. The server accepts TLS 1.2 and TLS 1.3, and no older version.
+- The server sends the other certificates of the file with its own certificate. Thus, a `fullchain.pem` file, or a `.pfx` file with its chain, gives a client the intermediate certificates that it can need to trust the server. The server reads the file one time, when it starts. Thus, a new certificate needs a new start of the server.
 - Plain `http` that other computers can connect to sends the API key and each plan in clear text. Thus, the server refuses to start with such an address.
 - The option `--behind-tls-proxy` is an exception. It says that a proxy in front of the server ends TLS, and that only the proxy can connect to the address: `zpp serve --listen http://10.0.0.5:9770 --api-key-file /etc/zpp/api-key --behind-tls-proxy`. The server then writes a warning to its log each time it starts.
 - The server refuses `--behind-tls-proxy` without such an address. It also refuses plain HTTP together with an HTTPS address that other computers can connect to. A client can use the address that is not protected.

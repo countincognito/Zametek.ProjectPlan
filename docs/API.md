@@ -112,6 +112,8 @@ On this computer, the server can listen on plain HTTP, on a Unix domain socket, 
 
 **Caching.** Each response has `Cache-Control: no-store`, because the answers contain the project of a user. Two responses are exceptions. A client can cache the response from [`/v1/info`](#ask-what-the-server-is) for one minute. Any cache can keep the response with [the description of the API](#fetch-the-description) for one hour. Each of them has an `ETag` for validation.
 
+**Validation.** Each encoding of a response with an `ETag` (no encoding, brotli or gzip) has its own strong `ETag`, as RFC 9110 asks. A request with `If-None-Match` gets status `304` when one of its tags is the `ETag` of the encoding that the request gets. A response with status `304` has no `Content-Encoding`.
+
 **Limits.** [`/v1/info`](#ask-what-the-server-is) gives the limits of the server, which the operator of the server sets (refer to [Limits](COMMAND-LINE.md#limits)). The server has limits for:
 
 - The size of a request and of a chart
@@ -208,7 +210,7 @@ The status is `200 OK` when the project compiled and the job produced each outpu
 - `metrics` has the [metrics](#metrics) of the project.
 - `outputs` lists each output, in the order in which the job produced them. This is the order of the table above. The list is `[]` when the request asked for no output. `kind` shows which output it is. `fileName` is the name that `zpp` gives to its file. `contentType` is its media type. `content` is the file, in base64.
 - `simulation` has the [statistics](#simulation) of the simulation. It is in the answer when the request ran the simulation, or the project holds a result.
-- `trackedScenarios` lists each tracked scenario of the project, in the order of the project. It is in the answer when the request has `compileTracked`. An item has the `path` and the `id` of the scenario, `isCurrent`, and its `metrics`. `isCurrent` is `true` for the scenario that the job loaded, and its metrics are then the same as `metrics`. `metrics` is `null` for a scenario that does not compile.
+- `trackedScenarios` lists each tracked scenario of the project, in the order of the project. It is in the answer when the request has `compileTracked`. An item has the `path` and the `id` of the scenario, `isCurrent`, and its `metrics`. `isCurrent` is `true` for the scenario that the job loaded, and its metrics are then the same as `metrics`. `metrics` is `null` for a scenario that does not compile. `errors` tells why: the errors of the compiler, or the problems of the check of the project. A scenario whose compilation used more time than the limit has the code `compilationTimedOut`. Such a scenario does not end the job.
 - `scenarioChart` has the [data of the scenario chart](#scenario-chart). It is in the answer when the job compiled the tracked scenarios, and the chart of the project has axes.
 - With `?include=console`, the answer also has `console` (refer to [console](#console)).
 
@@ -393,7 +395,7 @@ The server answers a request to compile a project when the job ends. A simulatio
 
 ```json
 {
-  "version": "0.11.0-beta.2",
+  "version": "0.11.0-beta.3",
   "culture": "en-GB",
   "timeZone": "Europe/London",
   "limits": {
@@ -404,7 +406,8 @@ The server answers a request to compile a project when the job ends. A simulatio
     "maxChartHeight": 5000,
     "maxSimulationIterations": 100000,
     "jobTimeout": "PT2M",
-    "maxCompileTimeout": "PT1M"
+    "maxCompileTimeout": "PT1M",
+    "maxConnections": 100
   }
 }
 ```
@@ -413,13 +416,15 @@ The server answers a request to compile a project when the job ends. A simulatio
 
 - `maxJobs` jobs can run at one time, and `maxQueue` more jobs can wait for a free place. The server turns away more requests (`503 busy`).
 
+- The server keeps `maxConnections` connections open at one time. It closes a connection above the limit at once, with no answer. The limit counts each connection, also one to a path that needs no API key. It is more than `maxJobs` and `maxQueue` together, so that a request that waits for a free place gets its `503`. By default, it is 100, or more for many jobs (refer to [Limits](COMMAND-LINE.md#limits)).
+
 - A request with its files has a maximum of `maxUploadMegabytes` megabytes. A client that sends a larger request gets status `413` at once only when it sends the header `Expect: 100-continue`, as curl does. Without this header, the server closes the connection while the client sends the request, and the client gets no answer. Thus, compare the size of a request with `maxUploadMegabytes` before you send it. A chart has a maximum of `maxChartWidth` by `maxChartHeight` pixels.
 
-- A project has limits of its own, which `/v1/info` does not give. These are 2,000 activities, 1,000 resources, 100 work streams, and 100,000 days for each duration and each time. A project that is out of these limits does not compile (`P0080`, refer to [Codes of the compiler](#codes-of-the-compiler)).
+- A project has limits of its own, which `/v1/info` does not give. These are 2,000 activities, 1,000 resources, 100 work streams, 1,000 holidays, and 100,000 days for each duration and each time. A project that is out of these limits does not compile (`P0080`, refer to [Codes of the compiler](#codes-of-the-compiler)).
 
 - A project can have a maximum of `maxSimulationIterations` iterations for the server to run its simulation. Each iteration schedules the resources again, which costs about as much as a compilation, and thus `jobTimeout` also stops a simulation that is too slow.
 
-- The server stops a job that uses more time than `jobTimeout` (`503 job-timeout`). This time starts when the server starts to read the body of the request. Thus, it includes the upload, and a request that does not arrive in this time gets the same problem. A simulation stops between two groups of iterations. The `compileTimeout` of a request has a maximum of `maxCompileTimeout`.
+- The server stops a job that uses more time than `jobTimeout` (`503 job-timeout`). This time starts when the server starts to read the body of the request. Thus, it includes the upload, and a request that does not arrive in this time gets the same problem. A simulation stops between two groups of iterations. The count of the holidays of a custom calendar stops too, and the job stops after that step, also after its last step. The `compileTimeout` of a request has a maximum of `maxCompileTimeout`.
 
 - The information cannot change while the server operates. Thus, the response has a strong `ETag`, and a client can keep it for one minute (`Cache-Control: private, max-age=60`). A request with `If-None-Match` and the `ETag` gets status `304`. `HEAD` gets the headers only.
 
@@ -515,7 +520,7 @@ The `code` of an error is one of the codes below, and a program can rely on them
 | `workbookTooLarge`, `tooManyRows`, `tooManyCells` | The size of a workbook to import: its parts hold more than 100 MB when they are unpacked, a sheet has more than 10000 rows that hold a value, or the workbook has more than 10 million cells to read. |
 | `noKnownSheet`, `missingHeader`, `missingColumn`, `duplicateColumn` | The shape of a workbook to import: it has none of the sheets that the import reads, a sheet has no row of titles, a sheet that has rows has no column `Id`, or two columns have a title that the import reads. |
 | `missingValue`, `duplicateId`, `unknownActivity` | The rows of a workbook to import: an `Id` is blank, an `Id` is the `Id` of an earlier row of the sheet, or a row of a tracker sheet is for an activity that the workbook does not have. |
-| `excelError`, `notAWholeNumber`, `notANumber`, `notTrueOrFalse`, `notADate`, `notAChoice`, `notAColor` | A cell of a workbook to import: it holds an error of Excel (for example `#N/A`), or it holds a value that is not of the kind of its column. |
+| `excelError`, `notAWholeNumber`, `notANumber`, `notTrueOrFalse`, `notADate`, `notAChoice`, `notAColor` | A cell of a workbook to import: it holds an error of Excel (for example `#N/A`), or it holds a value that is not of the kind of its column. A holiday rule of a workbook that repeats more often than each day, or that the calendar cannot read, gets `notAllowed` at its cell. A date that the calendar cannot count to gets `outOfRange` at its cell, as in a project file. So does a date before 0001-01-02 or after 9999-12-30, in each time zone. |
 | `notFound`, `ambiguous`, `hasNoData` | The scenario does not exist, the name matches more than one scenario, or the scenario holds no data. |
 | `failed` | The job cannot produce an output. |
 
@@ -534,7 +539,7 @@ A project that does not compile gets the code of the compiler (`compilation-fail
 | `P0050` | The compiler cannot remove the dependencies that are not necessary. | This is an error of the compiler. Report it. |
 | `P0060` | An activity can use only its explicit target resources, and some of them are not available, for example because they are not active. | Make the resources active, or change the targets. |
 | `P0070` | The data of an activity or a resource does not agree with itself. | This is an error of the application. Report it. |
-| `P0080` | A value or a count is out of the limits: a duration or a time above 100,000 days, more than 2,000 activities, more than 1,000 resources, or more than 100 work streams. `zpp` changes a value below 0 to 0 before the compile. The calendar can also be out of the limits. It has no working day in the 366 days from `ProjectStart`, or the schedule meets more than 366 days off in a row. | Correct the value, make the plan smaller, or give the calendar more working days. |
+| `P0080` | A value or a count is out of the limits. Examples are a duration or a time above 100,000 days, more than 2,000 activities, or more than 1,000 resources. Others are more than 100 work streams, or more than 1,000 holidays. `zpp` changes a value below 0 to 0 before the compile. The calendar can also be out of the limits. It has no working day in the 366 days from `ProjectStart`, or the schedule meets more than 366 days off in a row. | Correct the value, make the plan smaller, or give the calendar more working days. |
 | `C0010` | The calculated times break a constraint, for example a maximum latest finish that an activity cannot meet. The detail names the activities whose times are not valid. These can be the activities before the activity that has the constraint, and not that activity. | Move the constraint, or make the activities before it shorter. |
 | `C0020` | The scheduler cannot put each activity on the resources, or the schedule goes past 100,000 days. | Check the targets of the activities, and the resources. |
 
@@ -747,7 +752,7 @@ A workbook to import can have problems in its cells. The server reads the whole 
 
 `503`, with `Retry-After: 5`. The job used more time than the server allows for a job (`jobTimeout` in `/v1/info`), and the server stopped it. The status is `503` and not `504`, because the own limit of the server stopped the job. The [RESTful API Guide](RESTFUL-API-GUIDE.md) gives this rule ([RL-5](RESTFUL-API-GUIDE.md#11-rate-limiting-and-resource-protection)). Do not send the request again without a change, because the job reaches the time limit again. Make the job smaller: use fewer outputs, smaller charts, or fewer iterations in the simulation.
 
-The time of a job includes the upload of the request. When the request does not arrive in that time, the `detail` says so. The server reads no more of the body, and so the answer has `Connection: close` and the server closes the connection. Send the next request on a new connection.
+The time of a job includes the upload of the request, and the `detail` says when the request does not arrive in that time. The job reads no more of the body, and so the answer has `Connection: close`. After the answer, the server reads the rest of the body and drops it, for 5 seconds at most. Thus, a client that still sends can read the answer. Then the server closes the connection. Send the next request on a new connection.
 
 ```json
 {
@@ -882,7 +887,7 @@ This is the first version of the API. Version 0.11.0-alpha is the first release 
 - `?include=console` adds the text and the exit code of a local run to an answer or a problem.
 - Optional features: zip answers, `Accept` negotiation, compression and `ETag`.
 - The import of a workbook is all or nothing. A workbook with problems in its cells gives a `project-not-readable` problem with one error for each problem (up to 100), at `#/import`, and the codes `noKnownSheet`, `missingHeader`, `missingColumn`, `duplicateColumn`, `missingValue`, `duplicateId`, `unknownActivity`, `excelError`, `notAWholeNumber`, `notANumber`, `notTrueOrFalse`, `notADate`, `notAChoice` and `notAColor`.
-- The time limit of a job includes the upload of the request. A client that sends its body slowly cannot hold a place of a job for longer than `jobTimeout`. A request that is not `multipart/form-data` gets `415` before the server reads its body. A request that does not arrive in time gets `Connection: close` with its `503`.
+- The time limit of a job includes the upload of the request. A client that sends its body slowly cannot hold a place of a job for longer than `jobTimeout`. A request that is not `multipart/form-data` gets `415` before the server reads its body. A request that does not arrive in time gets `Connection: close` with its `503`. The server then reads the rest of the body and drops it, for 5 seconds at most, before it closes the connection. Before, the server closed the connection at once, and a client on Linux could get "Broken pipe" and no answer.
 - The import of a workbook has three limits. A workbook above one of them gives a `project-not-readable` problem with one error, at `#/import`, and the code `workbookTooLarge`, `tooManyRows` or `tooManyCells`. The time limit of a job stops the read of a workbook between two rows.
 - The output `simulationWorkbook`: the result of the simulation as one Excel workbook (`<name>-simulation.xlsx`). It is a new member of `outputs`, and a new kind of output in the answer.
 - The operation `GET /v1/jobs/{requestId}` tells how far a job that runs has got (the iterations of its simulation). The job is the request, and its id is the trace id that the request gave in its `traceparent`. The server keeps the status only while the job runs.
@@ -894,8 +899,18 @@ This is the first version of the API. Version 0.11.0-alpha is the first release 
 - The operation `GET /v1/schemas/project` gives the JSON Schema of the project file. It needs no API key.
 - The member `warnings` of the answer and of the problems `compilation-failed` and `output-failed`: the warnings of the check of the project.
 - The status `403` of a server with no API key: the request has an `Origin` header, or its `Host` is not this computer.
-- The member `errors` of each item of `trackedScenarios`: why the scenario did not compile.
+- The member `errors` of each item of `trackedScenarios`: why the scenario did not compile. A tracked scenario whose compilation uses more time than the limit has the code `compilationTimedOut`. The job then goes on.
 - The data of the scenario chart: the member `scenarioChart` of the answer and of the problem `output-failed`. The output `scenarioChart` also makes two CSV files, which the answer lists as `scenarioChartPoints` and `scenarioChartFits`.
 - The metric `projectStartDate`: the first working day on the start of the project or after it, which is day 0 of the schedule.
 - The dates of a project do not depend on the time zone of the server. Each date is the day that it shows, in its own offset.
 - A project can give the target of its simulation as a date: `TargetFinishDateTime` in its `SimulationSettings`. The project is done by the end of that date. The answer does not change.
+- The check of a project refuses two nodes with the same `Id` (`duplicateId`), and a node that is a parent of itself (`notAllowed` at its `ParentId`). `POST /v1/projects/scenarios` does this check of the nodes too, and it then gives `422` `project-not-readable`. Before, two nodes with one `Id` gave `500`.
+- The check of a project refuses a holiday rule that repeats more often than each day (`notAllowed` at its `RecurrencePattern`). The load of a plan with such a rule did not end in the time of a job.
+- The import of a workbook refuses a holiday rule that repeats more often than each day (`notAllowed` at its cell).
+- The import of a workbook does the checks of the dates that a project file gets (`outOfRange` at its cell). A project start must be from 1900-01-01 to 2999-12-31, and a constraint date within 100,000 days of the start. Each date of a cell must be from 0001-01-02 to 9999-12-30. Before, a workbook with the project start 9999-12-31 gave `500`. A text cell with 0001-01-01 on a server east of UTC ended the import with the text of a .NET exception, and no cell.
+- A scenario and an import can have 1,000 holidays at most (`P0080`).
+- The limit `maxConnections` of `GET /v1/info`: the connections that the server keeps open at one time. It is more than `maxJobs` and `maxQueue` together. Its default is 100, or twice `maxJobs`, plus `maxQueue`, plus 10 if that is more.
+- The check of a project and the import of a workbook refuse a holiday rule that the calendar cannot read (`notAllowed`, with the cause). They refuse it in each mode of the calendar. Examples are the prefix `RRULE:`, a space before a name, and `BYMONTH=13`. Before, such a rule ended the load of a scenario with the custom calendar with an exception.
+- The time limit of a job stops the calendar, and the job then gives `503 job-timeout`, also in its last step. Before, a plan with a custom calendar of 1,000 holidays `FREQ=DAILY` held a job for more than 3 minutes, past `jobTimeout`.
+- A project can hide an activity, a resource or a work stream from the Gantt chart and the resource chart (`IsHiddenFromCharts`). A scenario can show the hidden parts again (`GanttChartShowHidden` and `ResourceChartShowHidden` in its `DisplaySettings`). The images of these two charts follow the switches, and each other output stays the same.
+- Each encoding of a response with an `ETag` has its own strong `ETag`, and a response with status `304` has no `Content-Encoding`. Before, the three encodings of the description, of the schema and of `GET /v1/info` had one `ETag`.

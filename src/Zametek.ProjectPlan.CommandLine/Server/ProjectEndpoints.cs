@@ -42,6 +42,10 @@ namespace Zametek.ProjectPlan.CommandLine
         private const string c_ZipMediaType = @"application/zip";
         private const string c_AcceptHeader = @"Accept";
         private const string c_AcceptPostHeader = @"Accept-Post";
+        private const string c_AcceptEncodingHeader = @"Accept-Encoding";
+        private const string c_BrotliEncoding = @"br";
+        private const string c_GzipEncoding = @"gzip";
+        private const string c_AnyEncoding = @"*";
         private const string c_InfoCacheControl = @"private, max-age=60";
         private const string c_InfoContentType = @"application/json; charset=utf-8";
         private const string c_DescriptionCacheControl = @"public, max-age=3600";
@@ -73,14 +77,15 @@ namespace Zametek.ProjectPlan.CommandLine
 
         private static readonly string[] s_DescriptionMediaTypes = [DescriptionMediaType, YamlMediaType];
 
-        // The description of the API as it was embedded when the server was built, and its strong ETag: read when first asked for.
-        private static readonly Lazy<(byte[] Body, EntityTagHeaderValue Tag)> s_Description = new(() => ReadResource(c_DescriptionResourceName));
+        // The description of the API as it was embedded when the server was built, and its compressed forms, each with its strong
+        // ETag: read when first asked for, and each form compressed when first asked for.
+        private static readonly Lazy<FixedBody> s_Description = new(() => new FixedBody(ReadResource(c_DescriptionResourceName)));
 
         private static readonly string[] s_ProjectSchemaMediaTypes = [ProjectSchemaMediaType, c_JsonMediaType];
 
-        // The schema of the project file as it was embedded when the server was built, and its strong ETag: read when first asked
-        // for.
-        private static readonly Lazy<(byte[] Body, EntityTagHeaderValue Tag)> s_ProjectSchema = new(() => ReadResource(c_ProjectSchemaResourceName));
+        // The schema of the project file as it was embedded when the server was built, and its compressed forms, each with its
+        // strong ETag: read when first asked for, and each form compressed when first asked for.
+        private static readonly Lazy<FixedBody> s_ProjectSchema = new(() => new FixedBody(ReadResource(c_ProjectSchemaResourceName)));
 
         // The part of the path of a job that is its id.
         private const string c_RequestIdRoute = @"requestId";
@@ -187,13 +192,15 @@ namespace Zametek.ProjectPlan.CommandLine
             }
 
             var info = new InfoResponse(
-                Resource.ProjectPlan.Labels.Label_AppVersion,
+                AppVersion.Text,
                 CultureInfo.CurrentCulture.Name,
                 TimeZoneHelper.GetIanaId(TimeZoneInfo.Local),
                 LimitsResponse.From(m_Limits));
 
+            // The form that the request gets is compressed here, and not by the middleware, which kept the ETag of the form with no
+            // encoding (from the review of the branch).
             byte[] body = JsonSerializer.SerializeToUtf8Bytes(info, JsonOptions);
-            await WriteFixedAsync(context, body, GetStrongTag(body), c_InfoCacheControl, c_InfoContentType);
+            await WriteFixedAsync(context, new FixedBody(body), c_InfoCacheControl, c_InfoContentType);
         }
 
         // The description of the API: docs/openapi.yaml, as it was when the server was built. It holds nothing that is not in the
@@ -214,8 +221,7 @@ namespace Zametek.ProjectPlan.CommandLine
                 return;
             }
 
-            (byte[] body, EntityTagHeaderValue tag) = s_Description.Value;
-            await WriteFixedAsync(context, body, tag, c_DescriptionCacheControl, mediaType);
+            await WriteFixedAsync(context, s_Description.Value, c_DescriptionCacheControl, mediaType);
         }
 
         // The JSON Schema of the project file: docs/zpp.schema.json, as it was when the server was built. A program that writes a
@@ -236,8 +242,7 @@ namespace Zametek.ProjectPlan.CommandLine
                 return;
             }
 
-            (byte[] body, EntityTagHeaderValue tag) = s_ProjectSchema.Value;
-            await WriteFixedAsync(context, body, tag, c_DescriptionCacheControl, mediaType);
+            await WriteFixedAsync(context, s_ProjectSchema.Value, c_DescriptionCacheControl, mediaType);
         }
 
         // What an endpoint takes, as OPTIONS says it: no content, the methods it answers, and - for a POST - the media type
@@ -278,31 +283,93 @@ namespace Zametek.ProjectPlan.CommandLine
             return new EntityTagHeaderValue($@"""{Convert.ToHexStringLower(SHA256.HashData(body))[..32]}""");
         }
 
-        // A body that cannot change while the server runs, with the ETag that says so: answered 304, and without the body, to a
-        // client that has it.
+        // A body that cannot change while the server runs, in the encoding that the request accepts, with the strong ETag of that
+        // form: answered 304, and without the body, to a client that has it. The middleware of compression compressed the
+        // description again for each request (from the review of src, test and pkg). The middleware does not compress an answer
+        // that has a Content-Encoding. As with the middleware, the answer to a request with Accept-Encoding says that it varies
+        // with it.
+        // RFC 9110 (8.8.1) asks for a different strong validator for each content coding, and each form has the ETag of its own
+        // bytes (from the review of the branch). If-None-Match is compared with the ETag of the form that the request gets, as
+        // RFC 9110 (13.1.2) says: a cache that keeps more than one form sends the ETag of each, and the 304 gives the ETag of the
+        // form that is current for the request. A 304 has no content, and so it has no Content-Encoding.
         private static async Task WriteFixedAsync(
             HttpContext context,
-            byte[] body,
-            EntityTagHeaderValue tag,
+            FixedBody body,
             string cacheControl,
             string contentType)
         {
+            if (!StringValues.IsNullOrEmpty(context.Request.Headers.AcceptEncoding))
+            {
+                context.Response.Headers.Append(HeaderNames.Vary, c_AcceptEncodingHeader);
+            }
+
+            string? encoding = ChooseEncoding(context.Request);
+            FixedBody.Form form = body.In(encoding);
             IHeaderDictionary headers = context.Response.Headers;
-            headers.ETag = tag.ToString();
+            headers.ETag = form.Tag.ToString();
             headers.CacheControl = cacheControl;
 
-            if (context.Request.GetTypedHeaders().IfNoneMatch.Any(x => x.Equals(EntityTagHeaderValue.Any) || x.Compare(tag, useStrongComparison: false)))
+            if (context.Request.GetTypedHeaders().IfNoneMatch.Any(x => x.Equals(EntityTagHeaderValue.Any) || x.Compare(form.Tag, useStrongComparison: false)))
             {
                 context.Response.StatusCode = StatusCodes.Status304NotModified;
                 return;
             }
 
+            if (encoding is not null)
+            {
+                headers.ContentEncoding = encoding;
+            }
+
             context.Response.ContentType = contentType;
-            context.Response.ContentLength = body.Length;
-            await context.Response.Body.WriteAsync(body, context.RequestAborted);
+            context.Response.ContentLength = form.Content.Length;
+            await context.Response.Body.WriteAsync(form.Content, context.RequestAborted);
         }
 
-        private static (byte[] Body, EntityTagHeaderValue Tag) ReadResource(string name)
+        // Brotli or gzip, whichever the request accepts with the higher quality, and brotli at the same quality, as the
+        // middleware of compression chooses; or null, for a request that accepts neither.
+        internal static string? ChooseEncoding(HttpRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            IList<StringWithQualityHeaderValue> accepted = request.GetTypedHeaders().AcceptEncoding;
+            double brotli = QualityOf(accepted, c_BrotliEncoding);
+            double gzip = QualityOf(accepted, c_GzipEncoding);
+
+            if (brotli > 0
+                && brotli >= gzip)
+            {
+                return c_BrotliEncoding;
+            }
+
+            return gzip > 0 ? c_GzipEncoding : null;
+        }
+
+        // The quality that a request gives an encoding: by its name, or else by *, or 0 when it gives neither.
+        private static double QualityOf(
+            IList<StringWithQualityHeaderValue> accepted,
+            string encoding)
+        {
+            StringWithQualityHeaderValue? value = accepted.FirstOrDefault(x => StringSegment.Equals(x.Value, encoding, StringComparison.OrdinalIgnoreCase))
+                ?? accepted.FirstOrDefault(x => StringSegment.Equals(x.Value, c_AnyEncoding, StringComparison.Ordinal));
+
+            return value is null ? 0 : value.Quality ?? 1;
+        }
+
+        private static byte[] Compress(byte[] body, bool brotli)
+        {
+            using var memory = new MemoryStream();
+
+            using (Stream compressor = brotli
+                ? new BrotliStream(memory, CompressionLevel.Optimal, leaveOpen: true)
+                : new GZipStream(memory, CompressionLevel.Optimal, leaveOpen: true))
+            {
+                compressor.Write(body);
+            }
+
+            return memory.ToArray();
+        }
+
+        private static byte[] ReadResource(string name)
         {
             Type type = typeof(ProjectEndpoints);
             using Stream stream = type.Assembly.GetManifestResourceStream(name)
@@ -310,8 +377,32 @@ namespace Zametek.ProjectPlan.CommandLine
             using var memory = new MemoryStream();
             stream.CopyTo(memory);
 
-            byte[] body = memory.ToArray();
-            return (body, GetStrongTag(body));
+            return memory.ToArray();
+        }
+
+        // A body that cannot change while the server runs, with its forms in brotli and in gzip. Each form has the strong ETag of
+        // its own bytes, and each compressed form is made when it is first asked for.
+        private sealed class FixedBody(byte[] identity)
+        {
+            private readonly Lazy<Form> m_Brotli = new(() => Form.Of(Compress(identity, brotli: true)));
+            private readonly Lazy<Form> m_Gzip = new(() => Form.Of(Compress(identity, brotli: false)));
+            private readonly Form m_Identity = Form.Of(identity);
+
+            // The form for an encoding that ChooseEncoding gives: brotli, gzip, or null for the form with no encoding.
+            public Form In(string? encoding) =>
+                encoding switch
+                {
+                    c_BrotliEncoding => m_Brotli.Value,
+                    c_GzipEncoding => m_Gzip.Value,
+                    _ => m_Identity,
+                };
+
+            public sealed record Form(
+                byte[] Content,
+                EntityTagHeaderValue Tag)
+            {
+                public static Form Of(byte[] content) => new(content, GetStrongTag(content));
+            }
         }
 
         private Answer GetJobAnswer(HttpContext context)
@@ -630,6 +721,11 @@ namespace Zametek.ProjectPlan.CommandLine
             // used for this: it closes the connection, and the client gets no answer.
             PipeReader body = context.Request.BodyReader;
 
+            // The parts are read through a stream that ends each read of the reader, also the read that the time limit stops
+            // (see BodyReaderStream). After the answer, the web server can then read the rest of the body and drop it before
+            // it closes the connection, and the client can read the answer.
+            context.Request.Body = new BodyReaderStream(body);
+
             try
             {
                 using (timeout.Token.Register(static x => ((PipeReader)x!).CancelPendingRead(), body))
@@ -639,9 +735,10 @@ namespace Zametek.ProjectPlan.CommandLine
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException && HasTimedOut(context, timeout))
             {
-                // The rest of the body is not read, and the web server closes the connection after the answer. The answer
-                // says so (RFC 9112, section 9.6). Without it, a client sent its next request on the connection that the server
-                // closed, and got no answer. For a body that is too large, the web server says it itself.
+                // The job reads no more of the body. After the answer, the web server reads the rest of the body and drops it,
+                // for 5 s at most, and then it closes the connection. The answer says so (RFC 9112, section 9.6). Without it, a
+                // client sent its next request on the connection that the server closed, and got no answer. For a body that is
+                // too large, the web server says it itself.
                 context.Response.Headers.Connection = @"close";
                 return (null, TimedOut(context, Resource.ProjectPlan.Messages.Message_ServeUploadTimedOut));
             }
@@ -883,6 +980,7 @@ namespace Zametek.ProjectPlan.CommandLine
                     }));
                     break;
                 case ProjectNotReadableException:
+                    LogIfNotFromAReader(m_Logger, context, exception);
                     exitCode = await JobConsoleHelper.WriteFailureAsync(console, exception);
                     kind = ProblemKind.ProjectNotReadable;
                     detail = part == c_ImportPart
@@ -937,6 +1035,37 @@ namespace Zametek.ProjectPlan.CommandLine
                     includeConsole ? ToConsoleResponse(console, exitCode) : null),
                 exitCode);
         }
+
+        // The engine takes each exception of a read for a file that it cannot read (JobRunner.IsUnreadable), also one that is
+        // a defect and not a bad file, for example a NullReferenceException in a mapper. The answer is then 422, and nothing
+        // was logged. An exception that is not of a reader now goes to the log as a warning, with the path of the request.
+        internal static void LogIfNotFromAReader(
+            ILogger logger,
+            HttpContext context,
+            Exception exception)
+        {
+            if (exception.InnerException is Exception inner
+                && !IsFromAReader(inner))
+            {
+                // The path holds no line break here. The two routes that come here are fixed, and PathString gives CR and LF
+                // as %0D and %0A. Also, the text log escapes control characters (LogEscapeSink). But the code scanning of
+                // GitHub (CodeQL, cs/log-forging) needs the removal of CR and LF from a value of a request before a log line.
+                string sanitizedPath = context.Request.Path.ToString()
+                    .Replace("\r", string.Empty, StringComparison.Ordinal)
+                    .Replace("\n", string.Empty, StringComparison.Ordinal);
+                logger.LogWarning(inner, "{Path}: the project was not readable, because of an exception that is not of a reader", sanitizedPath);
+            }
+        }
+
+        // The exceptions with which a reader says that a file is not what it reads: JSON, a ZIP package, XML, a workbook, or text.
+        private static bool IsFromAReader(Exception exception) =>
+            exception is Newtonsoft.Json.JsonException
+                or JsonException
+                or InvalidDataException
+                or System.Xml.XmlException
+                or ScenarioImportException
+                or DecoderFallbackException
+                or EndOfStreamException;
 
         // Where in the request a simulation that cannot be done comes from, and its code. The settings of a run are the project's, and
         // thus what the caller can change is whether to run it (runSimulation): the project that has too many iterations is run

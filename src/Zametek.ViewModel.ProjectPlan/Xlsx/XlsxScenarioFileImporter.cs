@@ -61,6 +61,7 @@ namespace Zametek.ViewModel.ProjectPlan
             nameof(ActivityModel.HasNoBilling),
             nameof(ActivityModel.HasNoEffort),
             nameof(ActivityModel.HasNoRisk),
+            nameof(ActivityModel.IsHiddenFromCharts),
             nameof(ActivityModel.Duration),
             nameof(ActivityModel.MostLikelyDuration),
             nameof(ActivityModel.OptimisticDuration),
@@ -84,6 +85,7 @@ namespace Zametek.ViewModel.ProjectPlan
             nameof(ResourceModel.Notes),
             nameof(ResourceModel.IsExplicitTarget),
             nameof(ResourceModel.IsInactive),
+            nameof(ResourceModel.IsHiddenFromCharts),
             nameof(ResourceModel.ActivityAllocationType),
             nameof(ResourceModel.InterActivityAllocationType),
             nameof(ResourceModel.InterActivityPhases),
@@ -109,6 +111,7 @@ namespace Zametek.ViewModel.ProjectPlan
             nameof(WorkStreamModel.Id),
             nameof(WorkStreamModel.Name),
             nameof(WorkStreamModel.IsPhase),
+            nameof(WorkStreamModel.IsHiddenFromCharts),
             nameof(WorkStreamModel.DisplayOrder),
             nameof(WorkStreamModel.ColorFormat)
         ];
@@ -168,7 +171,8 @@ namespace Zametek.ViewModel.ProjectPlan
         // not have, and not one that could not be read.
         private static (Dictionary<int, DependentActivityModel> Activities, bool IsComplete) ImportWorksheetActivities(
             XlsxWorkbookReader reader,
-            ImportIssueCollector issues)
+            ImportIssueCollector issues,
+            DateTimeOffset? projectStart)
         {
             Dictionary<int, DependentActivityModel> dependentActivities = [];
             int issueCount = issues.Count;
@@ -205,19 +209,27 @@ namespace Zametek.ViewModel.ProjectPlan
                     HasNoBilling = row.Bool(nameof(ActivityModel.HasNoBilling)) ?? false,
                     HasNoEffort = row.Bool(nameof(ActivityModel.HasNoEffort)) ?? false,
                     HasNoRisk = row.Bool(nameof(ActivityModel.HasNoRisk)) ?? false,
+                    // A workbook from before 0.11.0-beta.3 has no such column, and the activity is then shown.
+                    IsHiddenFromCharts = row.Bool(nameof(ActivityModel.IsHiddenFromCharts)) ?? false,
                     Duration = row.Int(nameof(ActivityModel.Duration)) ?? 0,
                     MostLikelyDuration = row.Int(nameof(ActivityModel.MostLikelyDuration)),
                     OptimisticDuration = row.Int(nameof(ActivityModel.OptimisticDuration)),
                     PessimisticDuration = row.Int(nameof(ActivityModel.PessimisticDuration)),
                     MinimumFreeSlack = row.Int(nameof(ActivityModel.MinimumFreeSlack)),
                     MinimumEarliestStartTime = row.Int(nameof(ActivityModel.MinimumEarliestStartTime)),
-                    MinimumEarliestStartDateTime = ToOffset(row.Date(nameof(ActivityModel.MinimumEarliestStartDateTime))),
+                    MinimumEarliestStartDateTime = row.LocalDateOffset(nameof(ActivityModel.MinimumEarliestStartDateTime)),
                     MaximumLatestFinishTime = row.Int(nameof(ActivityModel.MaximumLatestFinishTime)),
-                    MaximumLatestFinishDateTime = ToOffset(row.Date(nameof(ActivityModel.MaximumLatestFinishDateTime))),
+                    MaximumLatestFinishDateTime = row.LocalDateOffset(nameof(ActivityModel.MaximumLatestFinishDateTime)),
                     OverrideColor = row.Bool(nameof(ActivityModel.OverrideColor)) ?? false,
                     ColorFormat = row.Color(nameof(ActivityModel.ColorFormat)) ?? ColorHelper.None(),
                     Notes = row.Text(nameof(ActivityModel.Notes)) ?? string.Empty,
                 };
+
+                if (projectStart is DateTimeOffset start)
+                {
+                    ReportIfFarFromStart(row, start, activity.MinimumEarliestStartDateTime, nameof(ActivityModel.MinimumEarliestStartDateTime));
+                    ReportIfFarFromStart(row, start, activity.MaximumLatestFinishDateTime, nameof(ActivityModel.MaximumLatestFinishDateTime));
+                }
 
                 List<int> dependencies = row.Ids(nameof(DependentActivityModel.Dependencies));
                 List<int> planningDependencies = row.Ids(nameof(DependentActivityModel.PlanningDependencies));
@@ -237,10 +249,17 @@ namespace Zametek.ViewModel.ProjectPlan
             return (dependentActivities, issues.Count == issueCount);
         }
 
-        private static DateTimeOffset? ToOffset(DateTime? date) =>
-            date is DateTime value
-                ? new DateTimeOffset(value)
-                : null;
+        // A constraint date further from the start than the limit of a time, as the check before the load of a project file finds
+        // it (PlanCheck). The calendar would count to it day by day, or past the end of the dates of .NET.
+        private static void ReportIfFarFromStart(ImportRow row, DateTimeOffset start, DateTimeOffset? date, string title)
+        {
+            if (date is DateTimeOffset value
+                && PlanDateCheck.IsFarFromStart(start, value)
+                && row.Table.IndexOf(title) is int index)
+            {
+                row.Report(index, ImportIssueCodes.OutOfRange, ImportIssueText.DateTooFarFromStart(row.CellAt(index).Display));
+            }
+        }
 
         private static Dictionary<int, ResourceModel> ImportWorksheetResources(XlsxWorkbookReader reader)
         {
@@ -267,6 +286,7 @@ namespace Zametek.ViewModel.ProjectPlan
                     Notes = row.Text(nameof(ResourceModel.Notes)) ?? string.Empty,
                     IsExplicitTarget = row.Bool(nameof(ResourceModel.IsExplicitTarget)) ?? false,
                     IsInactive = row.Bool(nameof(ResourceModel.IsInactive)) ?? false,
+                    IsHiddenFromCharts = row.Bool(nameof(ResourceModel.IsHiddenFromCharts)) ?? false,
                     ActivityAllocationType = row.Option<ActivityAllocationType>(nameof(ResourceModel.ActivityAllocationType)) ?? ActivityAllocationType.Direct,
                     InterActivityAllocationType = row.Option<InterActivityAllocationType>(nameof(ResourceModel.InterActivityAllocationType)) ?? InterActivityAllocationType.None,
                     InterActivityPhases = row.Ids(nameof(ResourceModel.InterActivityPhases)),
@@ -336,6 +356,7 @@ namespace Zametek.ViewModel.ProjectPlan
                     Id = id.GetValueOrDefault(),
                     Name = row.Text(nameof(WorkStreamModel.Name)) ?? string.Empty,
                     IsPhase = row.Bool(nameof(WorkStreamModel.IsPhase)) ?? false,
+                    IsHiddenFromCharts = row.Bool(nameof(WorkStreamModel.IsHiddenFromCharts)) ?? false,
                     DisplayOrder = row.Int(nameof(WorkStreamModel.DisplayOrder)) ?? 0,
                     ColorFormat = row.Color(nameof(WorkStreamModel.ColorFormat)) ?? ColorHelper.None(),
                 };
@@ -362,18 +383,36 @@ namespace Zametek.ViewModel.ProjectPlan
             }
 
             int idIndex = table.IndexOf(nameof(HolidayModel.Id)).GetValueOrDefault();
+            int? ruleIndex = table.IndexOf(nameof(HolidayModel.RecurrencePattern));
             Dictionary<int, int> firstRowOfId = [];
 
             foreach (ImportRow row in table.Rows)
             {
                 int? id = row.RequiredId(nameof(HolidayModel.Id));
+                string rule = row.Text(nameof(HolidayModel.RecurrencePattern)) ?? string.Empty;
+
+                // A rule that repeats more often than each day holds the load of the import for minutes (HolidayRuleCheck). The
+                // check before the load of a project file refuses it, and the import did no check of a rule.
+                if (ruleIndex is int index)
+                {
+                    if (!HolidayRuleCheck.IsAllowed(rule))
+                    {
+                        row.Report(index, ImportIssueCodes.NotAllowed, ImportIssueText.HolidayRuleNotAllowed(rule), rule);
+                    }
+                    else if (HolidayRuleCheck.FindCalendarProblem(rule) is string cause)
+                    {
+                        // The calendar (Ical.Net) refuses a rule that the check takes, and the load then ended with its
+                        // exception (from the review of the branch).
+                        row.Report(index, ImportIssueCodes.NotAllowed, ImportIssueText.HolidayRuleUnreadable(rule, cause), rule);
+                    }
+                }
 
                 var holiday = new HolidayModel
                 {
                     Id = id.GetValueOrDefault(),
                     Name = row.Text(nameof(HolidayModel.Name)) ?? string.Empty,
-                    StartDateTime = ToOffset(row.Date(nameof(HolidayModel.StartDateTime))),
-                    RecurrencePattern = row.Text(nameof(HolidayModel.RecurrencePattern)) ?? string.Empty,
+                    StartDateTime = row.LocalDateOffset(nameof(HolidayModel.StartDateTime)),
+                    RecurrencePattern = rule,
                     Notes = row.Text(nameof(HolidayModel.Notes)) ?? string.Empty,
                 };
 
@@ -544,12 +583,33 @@ namespace Zametek.ViewModel.ProjectPlan
             DateTimeOffset projectStart = m_DateTimeCalculator.GetLocalToday();
             DateTimeOffset today = projectStart;
 
+            // A start whose cell is a problem: the constraint dates then have no start to be far from.
+            bool isStartRejected = false;
+
             {
                 ImportTable? table = reader.Table(Resource.ProjectPlan.Reporting.Reporting_WorksheetGeneral, s_GeneralColumnTitles);
 
                 foreach (ImportRow row in table?.Rows ?? [])
                 {
-                    projectStart = row.DateOffset(nameof(ProjectScenarioImportModel.ProjectStart)) ?? projectStart;
+                    int issueCount = issues.Count;
+
+                    if (row.DateOffset(nameof(ProjectScenarioImportModel.ProjectStart), ImportIssueText.ProjectStartOutOfRange) is not DateTimeOffset start)
+                    {
+                        isStartRejected |= issues.Count > issueCount;
+                    }
+                    else
+                    {
+                        projectStart = start;
+
+                        // A project file gets this check before the load (PlanCheck), and an import got none of the checks of
+                        // the dates: the load of a start that the calendar cannot count from ended with an exception.
+                        if (!PlanDateCheck.IsProjectStartInRange(start)
+                            && row.Table.IndexOf(nameof(ProjectScenarioImportModel.ProjectStart)) is int index)
+                        {
+                            row.Report(index, ImportIssueCodes.OutOfRange, ImportIssueText.ProjectStartOutOfRange(row.CellAt(index).Display));
+                        }
+                    }
+
                     today = row.DateOffset(nameof(ProjectScenarioImportModel.Today)) ?? today;
                 }
             }
@@ -588,7 +648,11 @@ namespace Zametek.ViewModel.ProjectPlan
                 }
             }
 
-            (Dictionary<int, DependentActivityModel> dependentActivities, bool areActivitiesComplete) = ImportWorksheetActivities(reader, issues);
+            // The constraint dates are checked against a start that the calendar can count from, as for a project file.
+            (Dictionary<int, DependentActivityModel> dependentActivities, bool areActivitiesComplete) = ImportWorksheetActivities(
+                reader,
+                issues,
+                !isStartRejected && PlanDateCheck.IsProjectStartInRange(projectStart) ? projectStart : null);
             Dictionary<int, ResourceModel> resources = ImportWorksheetResources(reader);
             List<ActivitySeverityModel> activitySeverities = ImportWorksheetActivitySeverities(reader);
             Dictionary<int, WorkStreamModel> workStreams = ImportWorksheetWorkStreams(reader);
