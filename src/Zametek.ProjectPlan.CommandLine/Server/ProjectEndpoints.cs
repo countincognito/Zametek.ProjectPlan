@@ -1047,7 +1047,13 @@ namespace Zametek.ProjectPlan.CommandLine
             if (exception.InnerException is Exception inner
                 && !IsFromAReader(inner))
             {
-                logger.LogWarning(inner, "{Path}: the project was not readable, because of an exception that is not of a reader", context.Request.Path);
+                // The path holds no line break here. The two routes that come here are fixed, and PathString gives CR and LF
+                // as %0D and %0A. Also, the text log escapes control characters (LogEscapeSink). But the code scanning of
+                // GitHub (CodeQL, cs/log-forging) needs the removal of CR and LF from a value of a request before a log line.
+                string sanitizedPath = context.Request.Path.ToString()
+                    .Replace("\r", string.Empty, StringComparison.Ordinal)
+                    .Replace("\n", string.Empty, StringComparison.Ordinal);
+                logger.LogWarning(inner, "{Path}: the project was not readable, because of an exception that is not of a reader", sanitizedPath);
             }
         }
 

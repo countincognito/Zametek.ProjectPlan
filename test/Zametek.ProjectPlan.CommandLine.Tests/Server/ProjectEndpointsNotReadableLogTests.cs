@@ -35,6 +35,25 @@ namespace Zametek.ProjectPlan.CommandLine.Tests
             logger.Entries.ShouldHaveSingleItem().ShouldBe((LogLevel.Warning, $@"{c_Path}: the project was not readable, because of an exception that is not of a reader"));
         }
 
+        // A line break in the path must not start a second line in the log. PathString gives CR and LF as %0D and %0A,
+        // and LogIfNotFromAReader also removes CR and LF from the path. Thus the line has the whole path and no line break.
+        [Fact]
+        public void LogIfNotFromAReader_Given_APathWithLineBreaks_Then_OneWarningWithNoLineBreak()
+        {
+            var logger = new RecordingLogger<ProjectEndpoints>();
+            var defect = new NullReferenceException(@"Object reference not set to an instance of an object.");
+            DefaultHttpContext context = Request();
+            context.Request.Path = c_Path + "\r\nforged\nline";
+
+            ProjectEndpoints.LogIfNotFromAReader(logger, context, new ProjectNotReadableException(defect.Message, defect));
+
+            (LogLevel level, string message) = logger.Entries.ShouldHaveSingleItem();
+            level.ShouldBe(LogLevel.Warning);
+            message.ShouldNotContain("\r");
+            message.ShouldNotContain("\n");
+            message.ShouldBe($@"{c_Path}%0D%0Aforged%0Aline: the project was not readable, because of an exception that is not of a reader");
+        }
+
         [Theory]
         [MemberData(nameof(ExceptionsOfAReader))]
         public void LogIfNotFromAReader_Given_AFileThatAReaderRefuses_Then_NoLine(Exception inner)
