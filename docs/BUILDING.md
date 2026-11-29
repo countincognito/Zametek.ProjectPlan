@@ -71,6 +71,14 @@ If the style check or the analyzer check produces errors, enter `dotnet format s
 
 To prevent the installation of the hooks (for example in CI), set the `HUSKY` environment variable to `0`. To ignore the hook for one commit, use `git commit --no-verify`.
 
+## Line endings
+
+Each text file in the repository has LF line endings. `.gitattributes` (`* text=auto eol=lf`) and `.editorconfig` (`end_of_line = lf`) set this rule. The attribute `eol=lf` also gives LF at a checkout on Windows, when `core.autocrlf` is `true`. One commit changed only the line endings of 143 files, from CRLF to LF. The file `.git-blame-ignore-revs` names this commit, and GitHub reads the file with no setting. To make a local `git blame` ignore the commit, enter this command:
+
+```
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
 ## WebAssembly toolchain (web host)
 
 The web host (`Zametek.ProjectPlan.Browser`) uses the `net10.0-browser` target framework. Thus, to build the web host, you must install the `wasm-tools` workload and the .NET 10 SDK.

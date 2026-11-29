@@ -1,0 +1,4 @@
+# The commits that git blame ignores. GitHub reads this file. For a local git blame, refer to docs/BUILDING.md, "Line endings".
+
+# Change the line endings of each text file in the repository to LF, and set end_of_line = lf in .editorconfig (only line endings).
+c96708fd7100aaf36c123ef6e4e33cd4fbd7e034
