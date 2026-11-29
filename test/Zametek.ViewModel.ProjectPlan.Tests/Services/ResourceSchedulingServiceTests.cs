@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Xunit;
 using Zametek.Common.ProjectPlan;
+using Zametek.Maths.Graphs;
 
 namespace Zametek.ViewModel.ProjectPlan.Tests
 {
@@ -341,6 +342,129 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             (int, string)[] expected = [(2, @"Act Two"), (1, @"Act One"), (3, @"Act Three"), (99, @"Not in the plan")];
             set.Effort.Skip(1).Select(x => (x.ActivityId, x.ActivityName)).ShouldBe(expected);
             set.ByResource[0].Effort.Skip(1).Select(x => (x.ActivityId, x.ActivityName)).ShouldBe(expected);
+        }
+
+        [Theory]
+        [InlineData(8, 16, 64)]
+        [InlineData(8, 32, null)]
+        [InlineData(16_384, 16_384, 65_536)]
+        [InlineData(16_384, 32_768, null)]
+        public void BuildTrackingSeriesSet_GivenASlowProgress_Then_AProjectedFinishOnlyWithinTheBounds(int duration, int pointTime, int? finish)
+        {
+            // 25 % of the activity is done at the time of the point. The slope is (duration / 4) / time, and the projected
+            // finish is duration / slope = 4 x time. A slope near zero gave a finish of many millions of days, and the chart with
+            // dates then counted to it one day at a time (from the review of src, test and pkg). Two bounds now apply. A finish
+            // after 10 times the finish of the plan is no finish: day 64 is in the bound of a plan of 8 days, and day 128 is
+            // not. A finish after the largest time of the compiler (100,000 days) is no finish: for a plan of 16,384 days, day
+            // 65,536 is in both bounds, and day 131,072 is in the first bound only. The numbers are exact in binary, so that the
+            // round up of the finish does not depend on an error of the last bit.
+            ResourceSchedulingService.MaximumProjectedFinishMultiple.ShouldBe(10);
+            GraphLimits.MaximumTimeValue.ShouldBeInRange(65_536, 131_071);
+            List<ActivityModel> activities =
+            [
+                new ActivityModel
+                {
+                    Id = 1,
+                    Name = @"Act One",
+                    Duration = duration,
+                    EarliestStartTime = 0,
+                    EarliestFinishTime = duration,
+                    AllocatedToResources = [1],
+                    Trackers = [new ActivityTrackerModel { Time = pointTime - 1, ActivityId = 1, PercentageComplete = 25 }],
+                },
+            ];
+            var settings = new ResourceSettingsModel { Resources = [new ResourceModel { Id = 1, Name = @"Res One" }] };
+            ResourceSchedulingService service = CreateService();
+
+            TrackingSeriesSetModel set = service.BuildTrackingSeriesSet(activities, settings, hasResources: true, new PresetColorSequence());
+            TrackingSeriesSetModel combined = service.CombineResourceTrackingSeries(set, [1]);
+
+            // The first point of a projection is the start.
+            List<TrackingPointModel>[] projections = [[.. set.ProgressProjection], [.. set.ByResource[0].ProgressProjection], [.. combined.ProgressProjection]];
+
+            foreach (List<TrackingPointModel> projection in projections)
+            {
+                if (finish is int day)
+                {
+                    projection.Count.ShouldBe(2);
+                    projection[1].Time.ShouldBe(day);
+                }
+                else
+                {
+                    projection.ShouldHaveSingleItem().Time.ShouldBe(0);
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void BuildTrackingSeriesSet_GivenNoWorkingTimeAndTrackers_Then_EachPercentageIsZero(bool isMilestone)
+        {
+            // A plan of milestones, or a plan whose compilation has errors and thus allocates no resource, has a total working
+            // time of 0. Its trackers still give an end time. The percentage of the progress was then 0 / 0 (NaN), and the
+            // percentage of the effort was 0.5 / 0 (Infinity). The CSV file of the earned value wrote these values (from the
+            // review of src, test and pkg).
+            List<ActivityModel> activities =
+            [
+                new ActivityModel
+                {
+                    Id = 1,
+                    Name = @"Act One",
+                    Duration = isMilestone ? 0 : 3,
+                    EarliestStartTime = isMilestone ? 0 : null,
+                    EarliestFinishTime = isMilestone ? 0 : null,
+                    AllocatedToResources = isMilestone ? [1] : [],
+                    Trackers =
+                    [
+                        new ActivityTrackerModel { Time = 2, ActivityId = 1, PercentageComplete = 100 },
+                    ],
+                },
+            ];
+            var settings = new ResourceSettingsModel
+            {
+                Resources =
+                [
+                    new ResourceModel
+                    {
+                        Id = 1,
+                        Name = @"Res One",
+                        Trackers =
+                        [
+                            new ResourceTrackerModel
+                            {
+                                Time = 1,
+                                ResourceId = 1,
+                                ActivityTrackers =
+                                [
+                                    new ResourceActivityTrackerModel { Time = 1, ResourceId = 1, ActivityId = 1, PercentageWorked = 50 },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            };
+
+            TrackingSeriesSetModel set = CreateService().BuildTrackingSeriesSet(activities, settings, hasResources: true, new PresetColorSequence());
+
+            set.TotalWorkingTime.ShouldBe(0.0);
+            set.Progress.Count.ShouldBeGreaterThan(1);
+            set.Effort.Count.ShouldBeGreaterThan(1);
+            set.Effort.Last().Value.ShouldBe(0.5, c_Tolerance);
+
+            IEnumerable<TrackingPointModel> points = set.Plan
+                .Concat(set.Progress)
+                .Concat(set.Effort)
+                .Concat(set.PlanProjection)
+                .Concat(set.ProgressProjection)
+                .Concat(set.EffortProjection)
+                .Concat(set.ByResource.SelectMany(x => x.Plan.Concat(x.Progress).Concat(x.Effort)));
+
+            foreach (TrackingPointModel point in points)
+            {
+                point.ValuePercentage.ShouldBe(0.0);
+                double.IsFinite(point.Value).ShouldBeTrue();
+            }
         }
 
         [Fact]

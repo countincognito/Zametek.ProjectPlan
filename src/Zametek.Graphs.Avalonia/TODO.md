@@ -8,6 +8,22 @@ This file lists the items for the library only. It stays with the folder when th
   - Move `test/Zametek.Graphs.Avalonia.Tests` and `test/Zametek.Graphs.Avalonia.TestApp` with the library. The `InternalsVisibleTo("Zametek.Graphs.Avalonia.Tests")` declaration continues to work if the name of the test assembly does not change.
   - Change Zametek.ProjectPlan to use the published package and not the project reference.
 
+- [ ] **Do three things before the library has consumers** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
+
+  1. **Classes with no namespace.** `Serialization/Schema/GraphmlSchemaClass.cs` has no namespace. It gives each consumer 23 public classes in the global namespace, with names such as `data`, `graphml` and `ShapeNode`. `GraphMLBuilder.ToGraphML` is public and returns `graphml`. Put the file in a namespace, and make the classes and the builders internal. `IGraphSerializer` is the public way to the format.
+  2. **A diagram with a fault.** `MsaglGraphLayoutEngine` does no check of the diagram. An edge to a node that does not exist gives a `KeyNotFoundException`, and two nodes with one id give an `ArgumentException`. `NodeLabelFontSize` divides by the length of the text, and thus an empty text gives a font size with no limit. Do one check at the start of the layout, with clear messages.
+  3. **Long work on the UI thread.** For a High Fidelity export, `InteractiveGraphRasterRenderer` encodes the bitmap as PNG and decodes it again on the UI thread. The bitmap can have 67 megapixels. `ResetLayout` of `InteractiveGraphViewModel` runs the MSAGL layout on the UI thread, and `Refresh` runs the same layout on a different thread. Nobody measured the two.
+
+- [ ] **Route the lines of a node again when the window loses the pointer capture** *(2026-11-28, from the release checks of 0.11.0-beta.3 in the built application)*
+
+  During the drag of a node, the lines of that node use an approximate route. A release calls `OnNodeMoved`, and that routes the lines again (`RerouteEdges`). A lost capture stops the drag in `GraphNodeDragBehavior.OnPointerCaptureLost`. It puts the node back at its start position, but it routes nothing. Thus, the lines of that node keep the approximate route of the drag.
+
+  The check used an arrow graph at the zoom 0.9x. After the lost capture, the node was at its start position and not selected. Later moves did nothing, and the title of the window had no star. But the lines of that node had curves where they were straight before the drag. The image had 5,906 pixels that were different from the image before the drag. The application saved nothing.
+
+  The check sent window messages (`WM_LBUTTONDOWN` and `WM_MOUSEMOVE`) to the Release x64 build of 34ef6823, and `WM_CANCELMODE` took the capture away. Nobody did this with a real mouse and a real Alt+Tab. A check with a release gave the star, as expected.
+
+  Route the lines again after a lost capture. Add a test to `GraphNodeDragBehaviorTests`.
+
 - [ ] **Report the 32-bit byte count of a bitmap to Avalonia** *(2026-11-04)*
 
   Avalonia 12.1.3 sizes the buffer of a `RenderTargetBitmap` with `SKImageInfo.BytesSize` of SkiaSharp, in `WriteableBitmapImpl`. That value is an `int` (width × height × 4), and it wraps above 2 GiB. A negative value causes an `ArgumentException`. A positive value gives a buffer that is too small, and `SKBitmap.Erase` then writes past its end. The result is an access violation, which the debugger of Visual Studio shows as `ExecutionEngineException`.

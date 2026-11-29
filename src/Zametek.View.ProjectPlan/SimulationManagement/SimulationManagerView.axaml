@@ -18,13 +18,15 @@
 	</UserControl.Styles>
 
 	<!-- The dock "Simulation": the scenario, the settings of a run and the buttons that start and stop it. The progress is fixed at the bottom. -->
-	<DockPanel Margin="7"
-			   Background="Transparent">
-
+	<DockPanel Margin="11" Background="Transparent">
 		<!-- The progress of a run, what it said last, and whether the result still belongs to the plan. -->
 		<StackPanel DockPanel.Dock="Bottom"
 					Margin="0,7,0,0"
-					Spacing="4">
+					Spacing="7">
+			<TextBlock TextWrapping="Wrap"
+					   FontWeight="Bold"
+					   Text="{x:Static resources:Labels.Label_SimulationStale}"
+					   IsVisible="{Binding Path=Simulation.IsResultStale, Mode=OneWay}" />
 			<ProgressBar Height="14"
 						 Minimum="0"
 						 Maximum="1"
@@ -32,17 +34,13 @@
 						 IsVisible="{Binding Path=Simulation.IsRunning, Mode=OneWay}" />
 			<TextBlock TextWrapping="Wrap"
 					   Text="{Binding Path=Simulation.StatusText, Mode=OneWay}" />
-			<TextBlock TextWrapping="Wrap"
-					   FontWeight="Bold"
-					   Text="{x:Static resources:Labels.Label_SimulationStale}"
-					   IsVisible="{Binding Path=Simulation.IsResultStale, Mode=OneWay}" />
 		</StackPanel>
 
 		<ScrollViewer HorizontalScrollBarVisibility="Disabled">
-			<StackPanel Spacing="7">
+			<StackPanel Spacing="11">
 
 				<!-- The scenario that a run simulates. -->
-				<StackPanel Spacing="2"
+				<StackPanel Spacing="7"
 							IsVisible="{Binding Path=HasScenarioTitle, Mode=OneWay}">
 					<TextBlock Text="{x:Static resources:Labels.Label_SimulationScenario}" />
 					<TextBlock FontWeight="Bold"
@@ -51,10 +49,10 @@
 				</StackPanel>
 
 				<!-- The settings. A run in progress keeps the settings that it began with, and thus they wait until it ends. -->
-				<StackPanel Spacing="7"
+				<StackPanel Spacing="11"
 							IsEnabled="{Binding Path=!Simulation.IsRunning, Mode=OneWay}">
 
-					<StackPanel Spacing="2">
+					<StackPanel Spacing="7">
 						<TextBlock Text="{x:Static resources:Labels.Label_SimulationIterations}" />
 						<Grid Classes="editable">
 							<u:NumericIntUpDown Value="{Binding Path=Simulation.Iterations, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
@@ -68,7 +66,7 @@
 						</Grid>
 					</StackPanel>
 
-					<StackPanel Spacing="2">
+					<StackPanel Spacing="7">
 						<TextBlock Text="{x:Static resources:Labels.Label_SimulationDistribution}" />
 						<Grid Classes="editable">
 							<ComboBox HorizontalAlignment="Stretch"
@@ -86,7 +84,7 @@
 						</Grid>
 					</StackPanel>
 
-					<StackPanel Spacing="2"
+					<StackPanel Spacing="7"
 								IsVisible="{Binding Path=Simulation.IsModifiedBetaDistribution, Mode=OneWay}">
 						<TextBlock Text="{x:Static resources:Labels.Label_SimulationShape}" />
 						<Grid Classes="editable">
@@ -97,7 +95,7 @@
 					</StackPanel>
 
 					<!-- The seed can be changed only when "New seed each run" is off. A run that draws its own seed shows the seed that it drew. -->
-					<StackPanel Spacing="2">
+					<StackPanel Spacing="7">
 						<TextBlock Text="{x:Static resources:Labels.Label_SimulationSeed}" />
 						<Grid Classes.editable="{Binding Path=!Simulation.UseRandomSeed, Mode=OneWay}">
 							<u:NumericULongUpDown Value="{Binding Path=Simulation.Seed, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
@@ -112,7 +110,7 @@
 								  Content="{x:Static resources:Labels.Label_SimulationRandomSeed}" />
 					</StackPanel>
 
-					<StackPanel Spacing="2">
+					<StackPanel Spacing="7">
 						<TextBlock Text="{x:Static resources:Labels.Label_SimulationTarget}" />
 						<Grid Classes="editable">
 							<u:NumericIntUpDown IsVisible="{Binding Path=!Simulation.ShowDates, Mode=OneWay}"

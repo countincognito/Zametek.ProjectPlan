@@ -59,7 +59,8 @@ namespace Zametek.Engine.ProjectPlan
 
         /// <summary>
         /// Lists the scenarios of a project file, without processing any of them. A file the engine cannot read is
-        /// <see cref="ProjectNotReadableException"/>.
+        /// <see cref="ProjectNotReadableException"/>, and so is a file whose nodes have a problem: two nodes with one id, or
+        /// a node that is a parent of itself.
         /// </summary>
         public async Task<IReadOnlyList<ScenarioSummary>> ListScenariosAsync(
             Stream input,
@@ -71,6 +72,15 @@ namespace Zametek.Engine.ProjectPlan
             await using AsyncServiceScope scope = m_ScopeFactory.CreateAsyncScope();
             IProjectFileOpen projectFileOpen = scope.ServiceProvider.GetRequiredService<IProjectFileOpen>();
             ProjectModel projectModel = await OpenProjectAsync(projectFileOpen, input);
+
+            // The list needs the nodes only. A problem of a scenario does not stop it, because the list loads no scenario.
+            List<PlanProblem> problems = PlanCheck.FindNodeProblems(projectModel);
+
+            if (problems.Count > 0)
+            {
+                throw new ProjectNotReadableException(PlanProblemText.BuildHeader(problems.Count), problems);
+            }
+
             return ScenarioSelector.ListScenarios(projectModel);
         }
 
@@ -83,9 +93,10 @@ namespace Zametek.Engine.ProjectPlan
         /// (<see cref="GraphCompilationTimeoutException"/>), or a project or scenario export the sink cannot store -
         /// and whatever the sink stored before that stays where it is. Cancelling the token stops the job before the
         /// next step it would take, with an <see cref="OperationCanceledException"/>: a step already under way - reading
-        /// the plan, compiling it, producing an output - runs to its end first, and a job that has produced its last
-        /// output completes. A simulation is the exception: it stops between two chunks of its iterations, and the job stops
-        /// with it. The settings of a simulation are the scenario's, and so a request that asks of it what the scenario
+        /// the plan, compiling it, producing an output - runs to its end first. A job that is cancelled in its last step
+        /// stops after it too, and it gives no result, because its calendar stopped and gave wrong dates (see
+        /// DateTimeCalculator.WorkCancellation). A simulation is the exception: it stops between two chunks of its
+        /// iterations, and the job stops with it. The settings of a simulation are the scenario's, and so a request that asks of it what the scenario
         /// cannot give (its outputs without a result, or a run with more iterations than it may have) is found out only
         /// after the plan is in, and it is a <see cref="SimulationException"/>.
         /// </summary>
@@ -106,6 +117,13 @@ namespace Zametek.Engine.ProjectPlan
             JobDialogService dialogService = services.GetRequiredService<JobDialogService>();
             dialogService.Sink = sink;
             services.GetRequiredService<JobClock>().Now = request.Now;
+
+            // The calendar of the job stops when the job is cancelled or runs out of time. Its work in the load held a job for
+            // minutes, past its time limit (see DateTimeCalculator.WorkCancellation).
+            if (services.GetRequiredService<IDateTimeCalculator>() is DateTimeCalculator calendar)
+            {
+                calendar.WorkCancellation = cancellationToken;
+            }
 
             return await RunAsync(request, sink, dialogService, services, m_ProcessorShare, cancellationToken);
         }
@@ -242,6 +260,9 @@ namespace Zametek.Engine.ProjectPlan
                 }
 
                 core.ProcessProjectScenarioImport(projectImport, projectScenarioId, projectScenarioTitle);
+
+                // A calendar that stopped in the load gave wrong dates (see DateTimeCalculator.WorkCancellation).
+                cancellationToken.ThrowIfCancellationRequested();
             }
             else
             {
@@ -269,6 +290,9 @@ namespace Zametek.Engine.ProjectPlan
                 }
 
                 project.ProcessProject(projectModel);
+
+                // A calendar that stopped in the load gave wrong dates (see DateTimeCalculator.WorkCancellation).
+                cancellationToken.ThrowIfCancellationRequested();
 
                 // The other tracked scenarios, compiled before the job's own, when the request asks or the scenario chart
                 // plots them.
@@ -317,6 +341,10 @@ namespace Zametek.Engine.ProjectPlan
 
                 if (core.HasCompilationErrors)
                 {
+                    // The errors come from the calendar too (P0080 for a run of days off), and a calendar that stopped in the
+                    // compile gave wrong ones (see DateTimeCalculator.WorkCancellation).
+                    cancellationToken.ThrowIfCancellationRequested();
+
                     return new JobResult
                     {
                         Status = JobStatus.CompilationErrors,
@@ -627,6 +655,10 @@ namespace Zametek.Engine.ProjectPlan
             // remaining outputs have still been produced, but the job as a whole has failed.
             JobMetrics jobMetrics = JobMetrics.From(metrics);
 
+            // No step comes after the last one to stop before, and a calendar that stopped in it gave wrong dates to its output
+            // and to the metrics (see DateTimeCalculator.WorkCancellation).
+            cancellationToken.ThrowIfCancellationRequested();
+
             return new JobResult
             {
                 Status = dialogService.HasShownErrors ? JobStatus.CompletedWithErrors : JobStatus.Succeeded,
@@ -697,7 +729,27 @@ namespace Zametek.Engine.ProjectPlan
 
                 // A load keeps the metrics that the file holds (see CoreViewModel.ProcessProjectScenario), and so the job
                 // compiles again and builds them, as for its own scenario.
-                core.RunCompile();
+                try
+                {
+                    core.RunCompile();
+                }
+                catch (GraphCompilationTimeoutException ex)
+                {
+                    // A tracked scenario that passes the limit of a compile does not compile, as one with errors does not, and
+                    // the job goes on (COMMAND-LINE.md, exit codes). Before, the exception left the loop and ended the job with
+                    // exit code 4, with no outputs and no name of the scenario (from the review of src, test and pkg). The
+                    // compile published nothing, and so the project gets the empty metrics of a plan that does not compile
+                    // for the scenario: the chart of the scenarios then has no stale point for it.
+                    compiled[scenarioId] = (null, [new JobCompilationError(JobCompilationError.CompilationTimedOutCode, ex.Message)]);
+                    projectModel = projectModel with
+                    {
+                        Files = [.. projectModel.Files.Select((file, i) => i == index
+                            ? file with { Scenario = file.Scenario with { Metrics = new(), ResourceMetrics = [] } }
+                            : file)],
+                    };
+                    continue;
+                }
+
                 core.BuildResourceSeriesSet();
                 core.BuildNetworkMetrics();
                 core.BuildRiskMetrics();

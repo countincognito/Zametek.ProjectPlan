@@ -161,6 +161,10 @@ namespace Zametek.ViewModel.ProjectPlan
                 .WhenAnyValue(rcm => rcm.m_CoreViewModel.DisplaySettingsViewModel.ResourceChartShowMilestones)
                 .ToProperty(this, rcm => rcm.ShowMilestones);
 
+            m_ShowHidden = this
+                .WhenAnyValue(rcm => rcm.m_CoreViewModel.DisplaySettingsViewModel.ResourceChartShowHidden)
+                .ToProperty(this, rcm => rcm.ShowHidden);
+
             Id = Resource.ProjectPlan.Titles.Title_ResourceChartView;
             Title = Resource.ProjectPlan.Titles.Title_ResourceChartView;
         }
@@ -226,11 +230,13 @@ namespace Zametek.ViewModel.ProjectPlan
             DisplayStyle displayStyle,
             bool showToday,
             bool showMilestones,
+            HiddenFromCharts hidden,
             BaseTheme baseTheme)
         {
             ArgumentNullException.ThrowIfNull(dateTimeCalculator);
             ArgumentNullException.ThrowIfNull(resourceSeriesSet);
             ArgumentNullException.ThrowIfNull(graphCompilation);
+            ArgumentNullException.ThrowIfNull(hidden);
             var plotModel = new Plot();
             plotModel.HideGrid();
 
@@ -267,7 +273,11 @@ namespace Zametek.ViewModel.ProjectPlan
                 return plotModel.SetBaseTheme(baseTheme);
             }
 
-            IEnumerable<ResourceSeriesModel> resourceSeries = scheduleFunction(resourceSeriesSet).OrderBy(x => x.DisplayOrder);
+            // A hidden resource has no series, and nor has a resource whose activities are all hidden (see IsSeriesHidden).
+            // When the chart has no series, it keeps its frame and the whole project on its time axis (see below).
+            List<ResourceSeriesModel> resourceSeries = [.. scheduleFunction(resourceSeriesSet)
+                .Where(x => !hidden.IsSeriesHidden(x, allocationMode))
+                .OrderBy(x => x.DisplayOrder)];
             int finishTime = resourceSeriesSet.ResourceSchedules.Select(x => x.FinishTime).DefaultIfEmpty().Max();
 
             BuildResourceChartXAxis(plotModel, dateTimeCalculator, finishTime, showDates, projectStart);
@@ -277,7 +287,13 @@ namespace Zametek.ViewModel.ProjectPlan
             plotModel.Legend.ShadowColor = Colors.Transparent;
             plotModel.Legend.ShadowOffset = new(0, 0);
 
-            plotModel.ShowLegend(Edge.Right);
+            // ScottPlot gives a legend at the edge of the plot a size that is not a number when it has no item. Then the
+            // plot has no area for its data, and it shows nothing: no frame and no axis. Thus, a chart with no series has
+            // no legend. Each series has a title, and so an item in the legend.
+            if (resourceSeries.Count > 0)
+            {
+                plotModel.ShowLegend(Edge.Right);
+            }
 
             var scatters = new List<Scatter>();
             var labels = new List<string>();
@@ -293,6 +309,10 @@ namespace Zametek.ViewModel.ProjectPlan
                     {
                         var color = ColorHelper.ColorFormatToScottPlotColor(series.ColorFormat);
 
+                        // A copy, with no day of a hidden activity: the lists of the series are those of the Gantt chart,
+                        // the metrics and the exports too.
+                        List<bool> allocation = hidden.VisibleAllocation(series, allocationMode, allocationFunction(series.ResourceSchedule));
+
                         IList<double> xs = [];
                         IList<double> ys = [];
 
@@ -300,15 +320,15 @@ namespace Zametek.ViewModel.ProjectPlan
                         {
                             case DisplayStyle.Slanted:
                                 {
-                                    if (allocationFunction(series.ResourceSchedule).Count != 0)
+                                    if (allocation.Count != 0)
                                     {
                                         // Mark the start of the plot.
                                         xs.Add(ChartHelper.CalculateChartStartTimeXValue(0, showDates, projectStart, dateTimeCalculator));
                                         ys.Add(0.0);
 
-                                        for (int i = 0; i < allocationFunction(series.ResourceSchedule).Count; i++)
+                                        for (int i = 0; i < allocation.Count; i++)
                                         {
-                                            bool allocationExists = allocationFunction(series.ResourceSchedule)[i];
+                                            bool allocationExists = allocation[i];
 
                                             if (i >= total1.Count)
                                             {
@@ -326,11 +346,11 @@ namespace Zametek.ViewModel.ProjectPlan
                                 break;
                             case DisplayStyle.Block:
                                 {
-                                    if (allocationFunction(series.ResourceSchedule).Count != 0)
+                                    if (allocation.Count != 0)
                                     {
-                                        for (int i = 0; i < allocationFunction(series.ResourceSchedule).Count; i++)
+                                        for (int i = 0; i < allocation.Count; i++)
                                         {
-                                            bool allocationExists = allocationFunction(series.ResourceSchedule)[i];
+                                            bool allocationExists = allocation[i];
 
                                             // First point.
                                             int dayNumber = i;
@@ -390,6 +410,21 @@ namespace Zametek.ViewModel.ProjectPlan
             scatters.Reverse();
             plotModel.PlottableList.AddRange(scatters);
 
+            if (scatters.Count == 0)
+            {
+                // With no series, the axes scale to a rectangle that shows nothing. It goes from the start to the finish of
+                // the project, and from 0 to 1. Thus, the time axis keeps the whole project, as it does with a series. This
+                // is also true when the user resets the chart, and when the chart shows only the line of today or of a
+                // milestone.
+                Rectangle wholeProject = plotModel.Add.Rectangle(
+                    ChartHelper.CalculateChartStartTimeXValue(0, showDates, projectStart, dateTimeCalculator),
+                    ChartHelper.CalculateChartFinishTimeXValue(finishTime, showDates, projectStart, dateTimeCalculator),
+                    0.0,
+                    1.0);
+                wholeProject.FillColor = Colors.Transparent;
+                wholeProject.LineWidth = 0;
+            }
+
             if (showToday)
             {
                 (int? intValue, _) = dateTimeCalculator.CalculateTimeAndDateTime(projectStart, today);
@@ -414,7 +449,7 @@ namespace Zametek.ViewModel.ProjectPlan
                 List<IDependentActivity> milestones = [.. graphCompilation
                     .DependentActivities
                     .OrderBy(x => x.EarliestStartTime)
-                    .Where(x => x.Duration == 0)];
+                    .Where(x => x.Duration == 0 && !hidden.IsActivityHidden(x.Id))];
 
                 var milestoneLines = new List<AnnotatedVerticalLine>();
 
@@ -446,9 +481,12 @@ namespace Zametek.ViewModel.ProjectPlan
 
             IYAxis yAxis = BuildResourceChartYAxis(plotModel);
 
+            // With no series, the resource axis has the tick 0.
+            int tickCount = Math.Max(1, labels.Count);
+
             yAxis.SetTicks(
-                [.. Enumerable.Range(0, labels.Count).Select(Convert.ToDouble)],
-                [.. Enumerable.Range(0, labels.Count).Select(x => Convert.ToString(x))]);
+                [.. Enumerable.Range(0, tickCount).Select(Convert.ToDouble)],
+                [.. Enumerable.Range(0, tickCount).Select(x => Convert.ToString(x))]);
 
             plotModel.Axes.AutoScale();
 
@@ -575,9 +613,15 @@ namespace Zametek.ViewModel.ProjectPlan
                 string directory = m_SettingService.ProjectDirectory;
                 string? filename = await m_DialogService.ShowSaveFileDialogAsync(resourceOutputFile, directory, s_ExportFileFilters);
 
-                if (!string.IsNullOrWhiteSpace(filename)
-                    && ImageBounds is Rect bounds)
+                if (!string.IsNullOrWhiteSpace(filename))
                 {
+                    // The size of the chart on the screen is the size of the image. A chart that the screen has not shown has no
+                    // size, and the save wrote no file and said nothing.
+                    if (ImageBounds is not Rect bounds)
+                    {
+                        throw new InvalidOperationException(Resource.ProjectPlan.Messages.Message_ChartHasNoSize);
+                    }
+
                     int boundedWidth = Math.Abs(Convert.ToInt32(bounds.Width));
                     int boundedHeight = Math.Abs(Convert.ToInt32(bounds.Height));
                     ChartImageFormat format = FileFormatHelper.GetChartImageFormat(filename);
@@ -649,6 +693,17 @@ namespace Zametek.ViewModel.ProjectPlan
             }
         }
 
+        // The chart shows the activities, resources and work streams that are hidden from the charts too.
+        private readonly ObservableAsPropertyHelper<bool> m_ShowHidden;
+        public bool ShowHidden
+        {
+            get => m_ShowHidden.Value;
+            set
+            {
+                lock (m_Lock) m_CoreViewModel.DisplaySettingsViewModel.ResourceChartShowHidden = value;
+            }
+        }
+
         private readonly ObservableAsPropertyHelper<bool> m_ShowMilestones;
         public bool ShowMilestones
         {
@@ -699,6 +754,7 @@ namespace Zametek.ViewModel.ProjectPlan
                         DisplayStyle,
                         ShowToday,
                         ShowMilestones,
+                        ShowHidden ? HiddenFromCharts.None : HiddenFromCharts.Find(m_CoreViewModel),
                         m_CoreViewModel.BaseTheme);
                 }
             }
@@ -765,7 +821,14 @@ namespace Zametek.ViewModel.ProjectPlan
                     rcm => rcm.ShowToday,
                     rcm => rcm.ShowMilestones,
                     rcm => rcm.m_CoreViewModel.BaseTheme,
-                    (x, _, _, _, _, _, _, _, _, _, _, _) => x) // Do this as a workaround because WhenAnyValue cannot handle this many individual inputs.
+                    (x, _, _, _, _, _, _, _, _, _, _, _) => Unit.Default) // Do this as a workaround because WhenAnyValue cannot handle this many individual inputs.
+                // WhenAnyValue takes 12 inputs at most: the switches that hide parts of the plan come in a second stream.
+                // Its first value is skipped: the first value of the first stream starts the first build, which reads the
+                // switches as they are. Without the skip, the chart built twice when its subscriptions started.
+                .Merge(this.WhenAnyValue(
+                    rcm => rcm.m_CoreViewModel.ChartVisibilityRevision,
+                    rcm => rcm.ShowHidden,
+                    (_, _) => Unit.Default).Skip(1))
                 .MuteWhile(this.WhenAnyValue(rcm => rcm.m_CoreViewModel.IsBulkUpdating)) // Conflate redundant notifications while a project scenario is loaded/reset.
                 .ObserveOn(RxSchedulers.TaskpoolScheduler)
                 .Subscribe(async _ => await BuildResourceChartPlotModelAsync());
@@ -807,6 +870,7 @@ namespace Zametek.ViewModel.ProjectPlan
                 m_DisplayStyle?.Dispose();
                 m_ShowToday?.Dispose();
                 m_ShowMilestones?.Dispose();
+                m_ShowHidden?.Dispose();
             }
 
             m_Disposed = true;

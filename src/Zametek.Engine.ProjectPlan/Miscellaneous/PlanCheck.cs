@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using Zametek.Common.ProjectPlan;
 using Zametek.Maths.Graphs;
+using Zametek.ViewModel.ProjectPlan;
 
 namespace Zametek.Engine.ProjectPlan
 {
@@ -25,11 +26,6 @@ namespace Zametek.Engine.ProjectPlan
         public const string DuplicateId = @"duplicateId";
         public const string HasNoData = @"hasNoData";
         public const string NotFound = @"notFound";
-
-        // The dates on which a project can start. The calendar counts the days of a schedule from its start, up to the limit
-        // of a time, and these dates leave room for them inside the dates of .NET.
-        public static readonly DateTime FirstProjectStart = new(1900, 1, 1);
-        public static readonly DateTime LastProjectStart = new(2999, 12, 31);
 
         private const string c_Id = @"Id";
 
@@ -66,13 +62,13 @@ namespace Zametek.Engine.ProjectPlan
         }
 
         /// <summary>
-        /// The problems of the project around its scenarios: a choice of its nodes or of its display settings that does not
-        /// exist, and no data for the scenario that the load loads.
+        /// The problems of the project around its scenarios: the problems of its nodes, a choice of its nodes or of its display
+        /// settings that does not exist, and no data for the scenario that the load loads.
         /// </summary>
         public static List<PlanProblem> FindProjectProblems(ProjectModel project)
         {
             ArgumentNullException.ThrowIfNull(project);
-            var problems = new List<PlanProblem>();
+            List<PlanProblem> problems = FindNodeProblems(project);
 
             FindChoices(project.Nodes, $@"/{nameof(ProjectModel.Nodes)}", problems, 0);
             FindChoices(project.Tags, $@"/{nameof(ProjectModel.Tags)}", problems, 0);
@@ -86,6 +82,68 @@ namespace Zametek.Engine.ProjectPlan
                     $@"/{nameof(ProjectModel.Files)}",
                     HasNoData,
                     Say(Resource.ProjectPlan.Messages.Message_PlanHasNoData, node?.Name ?? string.Empty)));
+            }
+
+            return problems;
+        }
+
+        /// <summary>
+        /// The problems of the tree of the nodes: two nodes with one id, and a node that is a parent of itself, or of a node
+        /// that is its parent. The list of the scenarios makes a dictionary of the nodes by id, and it threw for two nodes with
+        /// one id. The path of a node goes from parent to parent, and a cycle gave it no end.
+        /// </summary>
+        public static List<PlanProblem> FindNodeProblems(ProjectModel project)
+        {
+            ArgumentNullException.ThrowIfNull(project);
+            string root = $@"/{nameof(ProjectModel.Nodes)}";
+            var problems = new List<PlanProblem>();
+            List<ProjectScenarioNodeModel> nodes = project.Nodes;
+            var ids = new Dictionary<Guid, int>();
+
+            for (int index = 0; index < nodes.Count; index++)
+            {
+                if (nodes[index] is ProjectScenarioNodeModel node)
+                {
+                    if (ids.TryGetValue(node.Id, out int first))
+                    {
+                        problems.Add(new PlanProblem(
+                            $@"{root}/{index}/{nameof(ProjectScenarioNodeModel.Id)}",
+                            DuplicateId,
+                            Say(Resource.ProjectPlan.Messages.Message_PlanDuplicateId, first)));
+                    }
+                    else
+                    {
+                        ids[node.Id] = index;
+                    }
+                }
+            }
+
+            // A walk from each node, from parent to parent, ends at the root, at an id that is not a node, or at a node that it
+            // saw. When that node is the node of the start, the node is in a cycle.
+            for (int index = 0; index < nodes.Count; index++)
+            {
+                if (nodes[index] is not ProjectScenarioNodeModel node)
+                {
+                    continue;
+                }
+
+                var visited = new HashSet<Guid> { node.Id };
+                Guid parentId = node.ParentId;
+
+                while (parentId != project.Root
+                    && ids.TryGetValue(parentId, out int parentIndex)
+                    && visited.Add(parentId))
+                {
+                    parentId = nodes[parentIndex].ParentId;
+                }
+
+                if (parentId == node.Id)
+                {
+                    problems.Add(new PlanProblem(
+                        $@"{root}/{index}/{nameof(ProjectScenarioNodeModel.ParentId)}",
+                        NotAllowed,
+                        Resource.ProjectPlan.Messages.Message_PlanNodeCycle));
+                }
             }
 
             return problems;
@@ -115,13 +173,12 @@ namespace Zametek.Engine.ProjectPlan
             {
                 problems.Add(new PlanProblem(startPlace, Required, Resource.ProjectPlan.Messages.Message_ServeErrorRequired));
             }
-            else if (scenario.ProjectStart.Date < FirstProjectStart
-                || scenario.ProjectStart.Date > LastProjectStart)
+            else if (!PlanDateCheck.IsProjectStartInRange(scenario.ProjectStart))
             {
                 problems.Add(new PlanProblem(
                     startPlace,
                     OutOfRange,
-                    Say(Resource.ProjectPlan.Messages.Message_ServeErrorDurationOutOfRange, Date(FirstProjectStart), Date(LastProjectStart))));
+                    Say(Resource.ProjectPlan.Messages.Message_ServeErrorDurationOutOfRange, Date(PlanDateCheck.FirstProjectStart), Date(PlanDateCheck.LastProjectStart))));
             }
             else
             {
@@ -177,6 +234,33 @@ namespace Zametek.Engine.ProjectPlan
                 x => x.Id,
                 $@"{root}/{nameof(ProjectScenarioModel.WorkStreamSettings)}/{nameof(WorkStreamSettingsModel.WorkStreams)}",
                 problems);
+
+            // The holiday rules: a rule that repeats more often than each day can hold the load for minutes, and a rule that the
+            // calendar cannot read ends the load with the exception of Ical.Net (HolidayRuleCheck). Both in each mode of the
+            // calendar, because a change of the mode makes the calendar read them.
+            List<HolidayModel>? holidays = scenario.HolidaySettings?.Holidays;
+
+            if (holidays is not null)
+            {
+                for (int index = 0; index < holidays.Count; index++)
+                {
+                    if (holidays[index] is not HolidayModel holiday)
+                    {
+                        continue;
+                    }
+
+                    string pointer = $@"{root}/{nameof(ProjectScenarioModel.HolidaySettings)}/{nameof(HolidaySettingsModel.Holidays)}/{index}/{nameof(HolidayModel.RecurrencePattern)}";
+
+                    if (!HolidayRuleCheck.IsAllowed(holiday.RecurrencePattern))
+                    {
+                        problems.Add(new PlanProblem(pointer, NotAllowed, Resource.ProjectPlan.Messages.Message_PlanHolidayRuleNotAllowed));
+                    }
+                    else if (HolidayRuleCheck.FindCalendarProblem(holiday.RecurrencePattern) is string cause)
+                    {
+                        problems.Add(new PlanProblem(pointer, NotAllowed, Say(Resource.ProjectPlan.Messages.Message_PlanHolidayRuleUnreadable, cause)));
+                    }
+                }
+            }
 
             // The choices.
             FindChoices(scenario, root, problems, 0);
@@ -253,7 +337,8 @@ namespace Zametek.Engine.ProjectPlan
             return FindLimitViolations(
                 scenario.DependentActivities?.Count ?? 0,
                 scenario.ResourceSettings,
-                scenario.WorkStreamSettings?.WorkStreams?.Count ?? 0);
+                scenario.WorkStreamSettings?.WorkStreams?.Count ?? 0,
+                scenario.HolidaySettings?.Holidays?.Count ?? 0);
         }
 
         /// <summary>
@@ -267,7 +352,8 @@ namespace Zametek.Engine.ProjectPlan
             return FindLimitViolations(
                 import.DependentActivities?.Count ?? 0,
                 import.ResourceSettings,
-                import.WorkStreams?.Count ?? 0);
+                import.WorkStreams?.Count ?? 0,
+                import.Holidays?.Count ?? 0);
         }
 
         /// <summary>
@@ -373,10 +459,8 @@ namespace Zametek.Engine.ProjectPlan
             string place,
             List<PlanProblem> problems)
         {
-            // A date further from the start than the limit of a time cannot be a time of the plan, and the calendar would
-            // count to it day by day, or past the end of the dates of .NET.
             if (date is DateTimeOffset value
-                && Math.Abs((value.Date - start.Date).TotalDays) > GraphLimits.MaximumTimeValue)
+                && PlanDateCheck.IsFarFromStart(start, value))
             {
                 problems.Add(new PlanProblem(
                     place,
@@ -409,7 +493,8 @@ namespace Zametek.Engine.ProjectPlan
         private static List<string> FindLimitViolations(
             int activityCount,
             ResourceSettingsModel? resources,
-            int workStreamCount)
+            int workStreamCount,
+            int holidayCount)
         {
             var violations = new List<string>();
             int resourceCount = resources is null || resources.AreDisabled
@@ -419,6 +504,10 @@ namespace Zametek.Engine.ProjectPlan
             AddCount(violations, Resource.ProjectPlan.Messages.Message_PlanActivities, activityCount, GraphLimits.MaximumActivityCount);
             AddCount(violations, Resource.ProjectPlan.Messages.Message_PlanResources, resourceCount, GraphLimits.MaximumResourceCount);
             AddCount(violations, Resource.ProjectPlan.Messages.Message_PlanWorkStreams, workStreamCount, GraphLimits.MaximumWorkStreamCount);
+
+            // Each holiday rule costs a read for each range of days that the calendar counts, and that work is in the load,
+            // where the limit of a compile does not end it (HolidayRuleCheck.MaximumHolidayCount).
+            AddCount(violations, Resource.ProjectPlan.Messages.Message_PlanHolidays, holidayCount, HolidayRuleCheck.MaximumHolidayCount);
 
             return violations;
         }

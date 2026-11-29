@@ -49,6 +49,8 @@ The file `Directory.Build.targets` imports the local file only when the file exi
 
 This is only a way to develop. Before a change that needs a new library version can merge, the maintainer must publish the packages and change the two `PackageReference` versions.
 
+A package must hold the released library. Thus, `build-msix.ps1` and the build of the MSI stop with a message when the local file is there.
+
 ## Git hooks (Husky.Net)
 
 This repository uses [Husky.Net](https://alirezanet.github.io/Husky.Net/) to operate a pre-commit hook. The file `.config/dotnet-tools.json` sets the version of the tool. The installation is automatic: before each restore, `Directory.Build.targets` starts `dotnet tool restore` and `dotnet husky install`. Thus, a standard `dotnet restore` or `dotnet build` installs the hooks. To install the hooks manually, enter these commands:
@@ -63,7 +65,7 @@ At each commit, the hook (`.husky/pre-commit`) does these checks on `Zametek.Pro
 1. `dotnet format style --verify-no-changes` checks the style of the source code.
 2. `dotnet format analyzers --verify-no-changes` checks the analyzer rules.
 3. `dotnet build --no-restore --configuration Debug` builds the source code.
-4. `dotnet test --no-build --configuration Debug` starts the test suites.
+4. `dotnet test --no-build --configuration Debug --blame-hang-timeout 10m --blame-hang-dump-type none` starts the test suites. A test that waits for more than 10 minutes ends the run, and the output names that test.
 
 If the style check or the analyzer check produces errors, enter `dotnet format style` or `dotnet format analyzers`. These commands correct the errors for you. Then stage the changes again and commit.
 
@@ -121,7 +123,28 @@ You can also build the installer from the command line, without the extension:
 dotnet build pkg/Zametek.ProjectPlan.MsiPackager/Zametek.ProjectPlan.MsiPackager.wixproj -c Release
 ```
 
-The build writes the installer (for example `projectplandotnet.0.11.0-beta.2.installer.x64.msi`) to the output folder of the project. The CI does not make the MSI. The release workflow supplies only the portable zip and tar.gz archives. Thus, you must build the installer on your computer.
+The build writes the installer (for example `projectplandotnet.0.11.0-beta.3.installer.x64.msi`) to the output folder of the project. The CI does not make the MSI. The release workflow supplies only the portable zip and tar.gz archives. Thus, you must build the installer on your computer.
+
+## The version of a release
+
+`Directory.Build.props` sets the version of the application: `VersionPrefix` (for example `0.11.0`) and `VersionSuffix` (for example `beta.3`, and empty for a release). Each assembly gets the version, and the application, `zpp --version` and `GET /v1/info` show it. The MSI gets `VersionPrefix` with `.0` after it as the version of the package, and the version in the name of its file.
+
+Some files still have the version as text. These are the two MSIX manifests (`Package.appxmanifest`, with `VersionPrefix` and `.0`), and the examples in `docs/API.md`, `docs/openapi.yaml` and `docs/CLIENT-SERVER-QUICK-START.md`. When you change the version, change these files too. `THIRD-PARTY-NOTICES.txt` also has the version: make it again with the script (refer to [The notices of the other parties](#the-notices-of-the-other-parties)). The test `AppVersionTests` fails when one of these files differs.
+
+## The notices of the other parties
+
+`THIRD-PARTY-NOTICES.txt` at the root of the repository gives each package that the desktop application and `zpp` ship, with its version, its license and its copyright. It also has the texts of the licenses, and the license files and the notices of the packages. The license and the notices of the runtime of .NET are in it too. The build copies the file next to each program, and the MSI installs it.
+
+The script `pkg/notices/make-notices.py` makes the file. Run it after each change of a package and each change of the version. It needs Python 3.8 or a newer version and a build of the two programs. It also needs the runtime packs of .NET 10 in the cache of NuGet. A self-contained publish puts the runtime packs there, for example `make publish-cli`. Enter these commands from the root of the repository:
+
+```
+dotnet build Zametek.ProjectPlan.slnf
+python pkg/notices/make-notices.py
+```
+
+The script reads the `deps.json` file of each program, and the `.nuspec` file of each package in the cache of NuGet. The two programs can ship two versions of one package, and the file then gives both. Three texts do not come from a package, and thus the script has them. These are the text of the MS-PL (for Svg.Custom), and the copyright of MSAGL and of the font Inter.
+
+The test `ThirdPartyNoticesTests` fails when a package that `zpp` ships is not in the file with its version. No test reads the build of the desktop application. Thus, after a change of a package that only the desktop application uses, run the script.
 
 ## MSIX packages (Windows)
 

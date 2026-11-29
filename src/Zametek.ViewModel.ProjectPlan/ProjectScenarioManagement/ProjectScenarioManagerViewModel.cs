@@ -102,18 +102,23 @@ namespace Zametek.ViewModel.ProjectPlan
                         pm => pm.SelectedNode,
                         (IManagedNodeViewModel? selectedNode) => selectedNode is not null && !selectedNode.IsFolder),
                     RxSchedulers.MainThreadScheduler);
-                loadProjectScenarioFileCommand.IsExecuting.ToProperty(this, pm => pm.IsLoading, out m_IsLoading);
                 LoadProjectScenarioFileCommand = loadProjectScenarioFileCommand;
-            }
-            {
+
                 ReactiveCommand<RxVoid, RxVoid> loadSelectedProjectScenarioFileCommand = ReactiveCommand.CreateFromTask(
                     LoadSelectedProjectScenarioFileAsync,
                     this.WhenAnyValue(
                         pm => pm.SelectedNode,
                         (IManagedNodeViewModel? selectedNode) => selectedNode is not null && !selectedNode.IsFolder),
                     RxSchedulers.MainThreadScheduler);
-                loadSelectedProjectScenarioFileCommand.IsExecuting.ToProperty(this, pm => pm.IsLoading, out m_IsLoading);
                 LoadSelectedProjectScenarioFileCommand = loadSelectedProjectScenarioFileCommand;
+
+                // Each of the two commands that load writes IsLoading. Two calls of ToProperty gave the field the second
+                // helper only, and the first one was not disposed.
+                Observable.CombineLatest(
+                    loadProjectScenarioFileCommand.IsExecuting,
+                    loadSelectedProjectScenarioFileCommand.IsExecuting,
+                    (isLoading, isLoadingSelected) => isLoading || isLoadingSelected)
+                    .ToProperty(this, pm => pm.IsLoading, out m_IsLoading);
             }
             {
                 ReactiveCommand<RxVoid, RxVoid> createEmptyProjectScenarioFileCommand = ReactiveCommand.CreateFromTask(
@@ -122,18 +127,22 @@ namespace Zametek.ViewModel.ProjectPlan
                         pm => pm.SelectedNode,
                         (IManagedNodeViewModel? selectedNode) => true),
                     RxSchedulers.MainThreadScheduler);
-                createEmptyProjectScenarioFileCommand.IsExecuting.ToProperty(this, pm => pm.IsCreating, out m_IsCreating);
                 CreateEmptyProjectScenarioFileCommand = createEmptyProjectScenarioFileCommand;
-            }
-            {
+
                 ReactiveCommand<RxVoid, RxVoid> createEmptyProjectScenarioFolderCommand = ReactiveCommand.CreateFromTask(
                     CreateEmptyProjectScenarioFolderAsync,
                     this.WhenAnyValue(
                         pm => pm.SelectedNode,
                         (IManagedNodeViewModel? selectedNode) => true),
                     RxSchedulers.MainThreadScheduler);
-                createEmptyProjectScenarioFolderCommand.IsExecuting.ToProperty(this, pm => pm.IsCreating, out m_IsCreating);
                 CreateEmptyProjectScenarioFolderCommand = createEmptyProjectScenarioFolderCommand;
+
+                // As IsLoading: each of the two commands that create writes IsCreating.
+                Observable.CombineLatest(
+                    createEmptyProjectScenarioFileCommand.IsExecuting,
+                    createEmptyProjectScenarioFolderCommand.IsExecuting,
+                    (isCreatingFile, isCreatingFolder) => isCreatingFile || isCreatingFolder)
+                    .ToProperty(this, pm => pm.IsCreating, out m_IsCreating);
             }
             {
                 ReactiveCommand<RxVoid, RxVoid> renameProjectScenarioNodeCommand = ReactiveCommand.CreateFromTask(
@@ -747,6 +756,14 @@ namespace Zametek.ViewModel.ProjectPlan
                     {
                         if (m_ManagedNodeLookup.TryGetValue(projectScenarioNode.Id, out IManagedNodeViewModel? managedNode))
                         {
+                            // A node of a cycle (a node that is its own parent, or two nodes that are the parent of each
+                            // other) would be in no tree under the root, and a walk to the root would have no end. Such a
+                            // node goes to the top level, as an orphan does.
+                            if (IsInCycle(managedNode))
+                            {
+                                managedNode.ParentId = Root.Id;
+                            }
+
                             // Top-level node.
                             if (managedNode.ParentId == Root.Id)
                             {
@@ -773,6 +790,23 @@ namespace Zametek.ViewModel.ProjectPlan
             {
                 EndBusy();
             }
+        }
+
+        // Whether the walk from the node, from parent to parent, comes back to the node. The walk stops at the root, at an id
+        // that is not a node, and at a node that it saw.
+        private bool IsInCycle(IManagedNodeViewModel managedNode)
+        {
+            var visited = new HashSet<Guid> { managedNode.Id };
+            Guid parentId = managedNode.ParentId;
+
+            while (parentId != Root.Id
+                && m_ManagedNodeLookup.TryGetValue(parentId, out IManagedNodeViewModel? parentNode)
+                && visited.Add(parentId))
+            {
+                parentId = parentNode.ParentId;
+            }
+
+            return parentId == managedNode.Id;
         }
 
         private void RemoveManagedNodes(IEnumerable<IManagedNodeViewModel> managedNodes)
@@ -1899,8 +1933,13 @@ namespace Zametek.ViewModel.ProjectPlan
             lock (m_Lock)
             {
                 List<string> pathSegments = [];
+                var visited = new HashSet<Guid>();
                 IManagedNodeViewModel? currentNode = GetNode(id);
-                while (currentNode is not null)
+
+                // The walk stops at a node that it saw, as ScenarioSelector.BuildNodePath does, so that a cycle of parents
+                // cannot give it no end.
+                while (currentNode is not null
+                    && visited.Add(currentNode.Id))
                 {
                     pathSegments.Add(currentNode.Name);
                     currentNode = GetNode(currentNode.ParentId);

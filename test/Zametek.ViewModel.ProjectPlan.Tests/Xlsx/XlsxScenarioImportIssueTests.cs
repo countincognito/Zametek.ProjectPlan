@@ -1,9 +1,11 @@
 using Shouldly;
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Xunit;
 using Zametek.Common.ProjectPlan;
+using Zametek.Maths.Graphs;
 using static Zametek.ViewModel.ProjectPlan.Tests.XlsxCellSpec;
 
 namespace Zametek.ViewModel.ProjectPlan.Tests
@@ -129,6 +131,195 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
                 (ImportIssueCodes.NotADate, s_Holidays, @"B2"),
             ]);
             failure.TotalCount.ShouldBe(5);
+        }
+
+        [Fact]
+        public void Import_Given_AHolidayRuleThatRepeatsMoreOftenThanEachDay_Then_AProblemOfItsCell()
+        {
+            // The load of such a rule took minutes (HolidayRuleCheck), and the check before the load of a project file refuses it.
+            // The import did no check of a rule (from the review of src, test and pkg).
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(s_Holidays, s => s
+                    .Row(1, ("A", TitleOf(nameof(HolidayModel.Id))), ("B", TitleOf(nameof(HolidayModel.RecurrencePattern))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", TextOf(@"FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=25")))
+                    .Row(3, ("A", NumberOf(2.0)), ("B", TextOf(@"FREQ=MINUTELY"))))
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", NumberOf(3.0))))
+                .Build();
+
+            ImportIssue issue = ImportFailure(workbook).Issues.ShouldHaveSingleItem();
+
+            issue.Code.ShouldBe(ImportIssueCodes.NotAllowed);
+            issue.Sheet.ShouldBe(s_Holidays);
+            issue.Cell.ShouldBe(@"B3");
+            issue.Value.ShouldBe(@"FREQ=MINUTELY");
+            issue.Message.ShouldBe(string.Format(CultureInfo.CurrentCulture, Resource.ProjectPlan.Messages.Message_ImportHolidayRuleNotAllowed, @"FREQ=MINUTELY"));
+        }
+
+        // The calendar (Ical.Net) refuses a rule with the prefix RRULE:, a space before a name, or a value out of its range, and
+        // the import took such a rule (from the review of the branch).
+        [Theory]
+        [InlineData(@"RRULE:FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=25")]
+        [InlineData(@"FREQ=YEARLY; BYMONTH=12;BYMONTHDAY=25")]
+        [InlineData(@"FREQ=YEARLY;BYMONTH=13")]
+        public void Import_Given_AHolidayRuleThatTheCalendarCannotRead_Then_AProblemOfItsCellWithTheCause(string rule)
+        {
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(s_Holidays, s => s
+                    .Row(1, ("A", TitleOf(nameof(HolidayModel.Id))), ("B", TitleOf(nameof(HolidayModel.RecurrencePattern))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", TextOf(rule))))
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", NumberOf(3.0))))
+                .Build();
+
+            ImportIssue issue = ImportFailure(workbook).Issues.ShouldHaveSingleItem();
+
+            issue.Code.ShouldBe(ImportIssueCodes.NotAllowed);
+            issue.Sheet.ShouldBe(s_Holidays);
+            issue.Cell.ShouldBe(@"B2");
+            issue.Value.ShouldBe(rule);
+            issue.Message.ShouldBe(string.Format(
+                CultureInfo.CurrentCulture,
+                Resource.ProjectPlan.Messages.Message_ImportHolidayRuleUnreadable,
+                rule,
+                HolidayRuleCheck.FindCalendarProblem(rule)));
+        }
+
+        // The dates of an import get the checks that the dates of a project file get (PlanDateCheck). A workbook with the project
+        // start 9999-12-31 ended zpp with the text of a .NET exception, and the server answered 500 (from the review of
+        // 0.11.0-beta.2).
+        [Theory]
+        [InlineData(1899, 12, 31, true)]
+        [InlineData(1900, 1, 1, false)]
+        [InlineData(2999, 12, 31, false)]
+        [InlineData(3000, 1, 1, true)]
+        [InlineData(9999, 12, 31, true)]
+        public void Import_Given_AProjectStart_Then_AProblemOfItsCellWhenTheCalendarCannotCountFromIt(int year, int month, int day, bool isProblem)
+        {
+            var start = new DateTime(year, month, day);
+            string value = start.ToString(@"yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+            // Excel has no date before 1900, and its days in 1900 before March are one day off (it counts 1900 as a leap year).
+            // Thus, such a start is text in the cell.
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(s_General, s => s
+                    .Row(1, ("A", TitleOf(nameof(ProjectScenarioImportModel.Today))), ("B", TitleOf(nameof(ProjectScenarioImportModel.ProjectStart))))
+                    .Row(2, ("A", DateOf(new DateTime(2026, 1, 5))), ("B", year <= 1900 ? TextOf(value) : DateOf(start))))
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", NumberOf(3.0))))
+                .Build();
+
+            if (!isProblem)
+            {
+                Import(workbook).ProjectStart.Date.ShouldBe(start);
+                return;
+            }
+
+            ImportIssue issue = ImportFailure(workbook).Issues.ShouldHaveSingleItem();
+
+            issue.Code.ShouldBe(ImportIssueCodes.OutOfRange);
+            issue.Sheet.ShouldBe(s_General);
+            issue.Cell.ShouldBe(@"B2");
+            issue.Value.ShouldBe(value);
+            issue.Message.ShouldBe(string.Format(CultureInfo.CurrentCulture, Resource.ProjectPlan.Messages.Message_ImportProjectStartOutOfRange, value, @"1900-01-01", @"2999-12-31"));
+        }
+
+        // A start out of its range is the one problem: the constraint dates have no start to be far from, as in a project file.
+        [Fact]
+        public void Import_Given_AProjectStartOutOfItsRange_Then_NoProblemForTheConstraintDates()
+        {
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(s_General, s => s
+                    .Row(1, ("A", TitleOf(nameof(ProjectScenarioImportModel.ProjectStart))))
+                    .Row(2, ("A", DateOf(new DateTime(9999, 12, 31)))))
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))), ("C", TitleOf(nameof(ActivityModel.MinimumEarliestStartDateTime))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", NumberOf(3.0)), ("C", DateOf(new DateTime(2026, 1, 5)))))
+                .Build();
+
+            ImportFailure(workbook).Issues.ShouldHaveSingleItem().Sheet.ShouldBe(s_General);
+        }
+
+        [Fact]
+        public void Import_Given_ConstraintDates_Then_AProblemOfEachCellTooFarFromTheStart()
+        {
+            // A start late in its range, so that a date far before it is still a date of Excel (after 1900).
+            var start = new DateTime(2900, 1, 5);
+            DateTime farthest = start.AddDays(GraphLimits.MaximumTimeValue);
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(s_General, s => s
+                    .Row(1, ("A", TitleOf(nameof(ProjectScenarioImportModel.ProjectStart))))
+                    .Row(2, ("A", DateOf(start))))
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))), ("C", TitleOf(nameof(ActivityModel.MinimumEarliestStartDateTime))), ("D", TitleOf(nameof(ActivityModel.MaximumLatestFinishDateTime))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", NumberOf(3.0)), ("C", DateOf(farthest)), ("D", DateOf(farthest.AddDays(1))))
+                    .Row(3, ("A", NumberOf(2.0)), ("B", NumberOf(3.0)), ("C", DateOf(start.AddDays(-GraphLimits.MaximumTimeValue - 1))), ("D", DateOf(start))))
+                .Build();
+
+            ImportFailure(workbook).Issues.Select(x => (x.Code, x.Sheet, x.Cell, x.Message)).ShouldBe(
+            [
+                (ImportIssueCodes.OutOfRange, s_Activities, @"D2", string.Format(CultureInfo.CurrentCulture, Resource.ProjectPlan.Messages.Message_ImportDateTooFarFromStart, farthest.AddDays(1).ToString(@"yyyy-MM-dd", CultureInfo.InvariantCulture), GraphLimits.MaximumTimeValue)),
+                (ImportIssueCodes.OutOfRange, s_Activities, @"C3", string.Format(CultureInfo.CurrentCulture, Resource.ProjectPlan.Messages.Message_ImportDateTooFarFromStart, start.AddDays(-GraphLimits.MaximumTimeValue - 1).ToString(@"yyyy-MM-dd", CultureInfo.InvariantCulture), GraphLimits.MaximumTimeValue)),
+            ]);
+        }
+
+        // A date of a cell gets the offset of the computer, from UTC-12 to UTC+14, and the first and the last day of the dates of
+        // .NET cannot have each offset. A text cell with 0001-01-01 east of UTC, or with 9999-12-31 23:00 west of UTC, threw
+        // before the checks of the dates, and the import ended with the text of the .NET exception and no cell (from the review
+        // of the branch). The result must be the same in each time zone: run these tests with TZ set to UTC, Pacific/Kiritimati
+        // and America/Los_Angeles.
+        [Theory]
+        [InlineData(@"0001-01-01")]
+        [InlineData(@"9999-12-31 23:00")]
+        public void Import_Given_AnEdgeDateInATextCell_Then_AProblemOfItsCellInEachTimeZone(string value)
+        {
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(s_General, s => s
+                    .Row(1, ("A", TitleOf(nameof(ProjectScenarioImportModel.Today))), ("B", TitleOf(nameof(ProjectScenarioImportModel.ProjectStart))))
+                    .Row(2, ("A", TextOf(value)), ("B", DateOf(new DateTime(2026, 1, 5)))))
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))), ("C", TitleOf(nameof(ActivityModel.MinimumEarliestStartDateTime))), ("D", TitleOf(nameof(ActivityModel.MaximumLatestFinishDateTime))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", NumberOf(3.0)), ("C", TextOf(value)), ("D", TextOf(value))))
+                .Sheet(s_Holidays, s => s
+                    .Row(1, ("A", TitleOf(nameof(HolidayModel.Id))), ("B", TitleOf(nameof(HolidayModel.StartDateTime))), ("C", TitleOf(nameof(HolidayModel.RecurrencePattern))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", TextOf(value)), ("C", TextOf(@"FREQ=DAILY;COUNT=1"))))
+                .Build();
+            string expected = string.Format(CultureInfo.CurrentCulture, Resource.ProjectPlan.Messages.Message_ImportDateOutOfRange, value, @"0001-01-02", @"9999-12-30");
+
+            ImportFailure(workbook).Issues.Select(x => (x.Code, x.Sheet, x.Cell, x.Message)).ShouldBe(
+                [
+                    (ImportIssueCodes.OutOfRange, s_General, @"A2", expected),
+                    (ImportIssueCodes.OutOfRange, s_Activities, @"C2", expected),
+                    (ImportIssueCodes.OutOfRange, s_Activities, @"D2", expected),
+                    (ImportIssueCodes.OutOfRange, s_Holidays, @"B2", expected),
+                ],
+                ignoreOrder: true);
+        }
+
+        // A start on such a day gets the problem of a start out of its range, as a start in 1800 does, in each time zone.
+        [Theory]
+        [InlineData(@"0001-01-01")]
+        [InlineData(@"9999-12-31 23:00")]
+        public void Import_Given_AnEdgeProjectStartInATextCell_Then_TheProblemOfAStartOutOfItsRangeInEachTimeZone(string value)
+        {
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(s_General, s => s
+                    .Row(1, ("A", TitleOf(nameof(ProjectScenarioImportModel.ProjectStart))))
+                    .Row(2, ("A", TextOf(value))))
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))), ("C", TitleOf(nameof(ActivityModel.MinimumEarliestStartDateTime))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", NumberOf(3.0)), ("C", DateOf(new DateTime(2026, 1, 5)))))
+                .Build();
+
+            ImportIssue issue = ImportFailure(workbook).Issues.ShouldHaveSingleItem();
+
+            issue.Code.ShouldBe(ImportIssueCodes.OutOfRange);
+            issue.Sheet.ShouldBe(s_General);
+            issue.Cell.ShouldBe(@"A2");
+            issue.Message.ShouldBe(string.Format(CultureInfo.CurrentCulture, Resource.ProjectPlan.Messages.Message_ImportProjectStartOutOfRange, value, @"1900-01-01", @"2999-12-31"));
         }
 
         [Fact]

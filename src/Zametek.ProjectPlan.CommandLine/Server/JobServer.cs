@@ -231,7 +231,16 @@ namespace Zametek.ProjectPlan.CommandLine
             });
             services.Configure<BrotliCompressionProviderOptions>(x => x.Level = CompressionLevel.Fastest);
             services.Configure<GzipCompressionProviderOptions>(x => x.Level = CompressionLevel.Fastest);
-            services.Configure<FormOptions>(x => x.MultipartBodyLengthLimit = maxRequestBodySize);
+            // A part of the form stays in memory up to the limit of the upload. With the default (64 KB), the framework kept a
+            // larger part in a temporary file, and the plan of each such job went through the disk: a server that ended
+            // suddenly could leave it there, and a temporary folder that is full gave each larger upload an IOException, which
+            // the endpoint answers as a body that the client did not send correctly (400). The job reads the whole plan into
+            // memory in any case.
+            services.Configure<FormOptions>(x =>
+            {
+                x.MultipartBodyLengthLimit = maxRequestBodySize;
+                x.MemoryBufferThreshold = (int)Math.Min(maxRequestBodySize, int.MaxValue);
+            });
 
             // A server that is stopped lets the jobs it is running finish, as long as they do within their time limit.
             services.Configure<HostOptions>(x => x.ShutdownTimeout = TimeSpan.FromSeconds(limits.JobTimeoutSeconds));
@@ -427,14 +436,19 @@ namespace Zametek.ProjectPlan.CommandLine
             return configuration.CreateLogger();
         }
 
-        // How an https address is served: with the certificate, over the protocols TlsProtocols names.
-        internal static HttpsConnectionAdapterOptions CreateHttpsOptions(X509Certificate2 certificate)
+        // How an https address is served: with the certificate and the other certificates of its chain, over the protocols
+        // TlsProtocols names. Without the chain, the server sent its own certificate alone, and a client that does not have
+        // the intermediate certificates cannot build the chain to a root that it trusts.
+        internal static HttpsConnectionAdapterOptions CreateHttpsOptions(
+            X509Certificate2 certificate,
+            X509Certificate2Collection? chain = null)
         {
             ArgumentNullException.ThrowIfNull(certificate);
 
             return new HttpsConnectionAdapterOptions
             {
                 ServerCertificate = certificate,
+                ServerCertificateChain = chain is { Count: > 0 } ? chain : null,
                 SslProtocols = TlsProtocols,
             };
         }
@@ -447,13 +461,17 @@ namespace Zametek.ProjectPlan.CommandLine
             kestrel.AddServerHeader = false;
             kestrel.Limits.MaxRequestBodySize = maxRequestBodySize;
 
+            // Kestrel has no limit of the connections by default. The paths that need no key are outside the limiter of the
+            // jobs, and so nothing bounded the number of their requests (from the review of src, test and pkg).
+            kestrel.Limits.MaxConcurrentConnections = settings.Limits.MaxConnections;
+
             foreach (ListenAddress address in settings.Listen)
             {
                 void Configure(ListenOptions listen)
                 {
                     if (address.IsHttps)
                     {
-                        listen.UseHttps(CreateHttpsOptions(settings.Certificate ?? throw new InvalidOperationException()));
+                        listen.UseHttps(CreateHttpsOptions(settings.Certificate ?? throw new InvalidOperationException(), settings.CertificateChain));
                     }
                 }
 

@@ -1,9 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
+using System.Globalization;
 using Xunit;
 using Zametek.Common.ProjectPlan;
 using Zametek.Contract.ProjectPlan;
 using Zametek.Maths.Graphs;
+using Zametek.ViewModel.ProjectPlan;
 
 namespace Zametek.Engine.ProjectPlan.Tests
 {
@@ -351,6 +353,133 @@ namespace Zametek.Engine.ProjectPlan.Tests
         }
 
         [Fact]
+        public void FindScenarioProblems_Given_AHolidayRuleThatRepeatsMoreOftenThanEachDay_Then_NotAllowedAtItsRule()
+        {
+            // A count of 30 days took more than 2 minutes with FREQ=SECONDLY, in the load (measured on 2026-11-23).
+            ProjectScenarioModel scenario = Scenario() with
+            {
+                HolidaySettings = new HolidaySettingsModel
+                {
+                    Holidays =
+                    [
+                        new HolidayModel { Id = 1, RecurrencePattern = @"FREQ=WEEKLY;BYDAY=SA,SU" },
+                        new HolidayModel { Id = 2, RecurrencePattern = @"FREQ=SECONDLY" },
+                        new HolidayModel { Id = 3, RecurrencePattern = @"FREQ=DAILY;BYHOUR=9" },
+                    ],
+                },
+            };
+
+            List<PlanProblem> problems = PlanCheck.FindScenarioProblems(Project(scenario), 0);
+
+            problems.Select(x => (x.Pointer, x.Code)).ShouldBe(
+            [
+                ($@"{c_Scenario}/HolidaySettings/Holidays/1/RecurrencePattern", PlanCheck.NotAllowed),
+                ($@"{c_Scenario}/HolidaySettings/Holidays/2/RecurrencePattern", PlanCheck.NotAllowed),
+            ]);
+            problems[0].Detail.ShouldBe(@"must repeat each day or less often (FREQ=DAILY, WEEKLY, MONTHLY or YEARLY), with no BYHOUR, BYMINUTE or BYSECOND");
+        }
+
+        // The calendar (Ical.Net) reads the rules only with the custom calendar, in the load, and a rule that it cannot read
+        // ended the load with its exception. The check refuses such a rule in each mode of the calendar, as it refuses a rule
+        // that repeats more often than each day (from the review of the branch).
+        [Theory]
+        [InlineData(@"RRULE:FREQ=YEARLY", NonWorkingDayMode.CustomCalendar)]
+        [InlineData(@"RRULE:FREQ=YEARLY", NonWorkingDayMode.Weekends)]
+        [InlineData(@"FREQ=WEEKLY; BYDAY=SA,SU", NonWorkingDayMode.None)]
+        [InlineData(@"FREQ=YEARLY;BYMONTH=13", NonWorkingDayMode.CustomCalendar)]
+        public void FindScenarioProblems_Given_AHolidayRuleThatTheCalendarCannotRead_Then_NotAllowedAtItsRuleWithTheCause(string rule, NonWorkingDayMode mode)
+        {
+            ProjectScenarioModel scenario = Scenario() with
+            {
+                HolidaySettings = new HolidaySettingsModel
+                {
+                    Holidays = [new HolidayModel { Id = 1, RecurrencePattern = @"FREQ=WEEKLY;BYDAY=SA,SU" }, new HolidayModel { Id = 2, RecurrencePattern = rule }],
+                },
+                DisplaySettings = new ProjectScenarioDisplaySettingsModel { NonWorkingDayMode = mode },
+            };
+
+            PlanProblem problem = PlanCheck.FindScenarioProblems(Project(scenario), 0).ShouldHaveSingleItem();
+
+            problem.Pointer.ShouldBe($@"{c_Scenario}/HolidaySettings/Holidays/1/RecurrencePattern");
+            problem.Code.ShouldBe(PlanCheck.NotAllowed);
+            problem.Detail.ShouldBe(string.Format(
+                CultureInfo.CurrentCulture,
+                Resource.ProjectPlan.Messages.Message_PlanHolidayRuleUnreadable,
+                HolidayRuleCheck.FindCalendarProblem(rule)));
+        }
+
+        [Fact]
+        public void FindProjectProblems_Given_TwoNodesWithOneId_Then_DuplicateIdAtTheSecond()
+        {
+            ProjectModel project = Project(Scenario());
+            project = project with
+            {
+                Nodes =
+                [
+                    project.Nodes[0],
+                    new ProjectScenarioNodeModel { Id = s_Beta, ParentId = s_Root, NodeType = ProjectScenarioNodeType.File, Name = @"Beta" },
+                    new ProjectScenarioNodeModel { Id = s_Alpha, ParentId = s_Root, NodeType = ProjectScenarioNodeType.File, Name = @"Alpha again" },
+                ],
+            };
+
+            List<PlanProblem> problems = PlanCheck.FindProjectProblems(project);
+
+            problems.Select(x => (x.Pointer, x.Code)).ShouldBe([(@"/Nodes/2/Id", PlanCheck.DuplicateId)]);
+            problems[0].Detail.ShouldBe(@"is also the Id of item 0 of this list");
+        }
+
+        [Fact]
+        public void FindProjectProblems_Given_ANodeThatIsItsOwnParent_Then_NotAllowedAtItsParentId()
+        {
+            ProjectModel project = Project(Scenario());
+            project = project with { Nodes = [project.Nodes[0] with { ParentId = s_Alpha }] };
+
+            List<PlanProblem> problems = PlanCheck.FindProjectProblems(project);
+
+            problems.Select(x => (x.Pointer, x.Code)).ShouldBe([(@"/Nodes/0/ParentId", PlanCheck.NotAllowed)]);
+            problems[0].Detail.ShouldBe(@"makes the node a parent of itself");
+        }
+
+        [Fact]
+        public void FindNodeProblems_Given_TwoNodesThatAreTheParentOfEachOtherAndAChildOfThem_Then_EachNodeOfTheCycleOnly()
+        {
+            // Gamma is below the cycle, and its walk ends at a node that it saw, which is not Gamma.
+            ProjectModel project = Project(Scenario()) with
+            {
+                Nodes =
+                [
+                    new ProjectScenarioNodeModel { Id = s_Gamma, ParentId = s_Alpha, NodeType = ProjectScenarioNodeType.File, Name = @"Gamma" },
+                    new ProjectScenarioNodeModel { Id = s_Alpha, ParentId = s_Beta, NodeType = ProjectScenarioNodeType.File, Name = @"Alpha" },
+                    new ProjectScenarioNodeModel { Id = s_Beta, ParentId = s_Alpha, NodeType = ProjectScenarioNodeType.Folder, Name = @"Beta" },
+                ],
+            };
+
+            PlanCheck.FindNodeProblems(project).Select(x => (x.Pointer, x.Code)).ShouldBe(
+            [
+                (@"/Nodes/1/ParentId", PlanCheck.NotAllowed),
+                (@"/Nodes/2/ParentId", PlanCheck.NotAllowed),
+            ]);
+        }
+
+        [Fact]
+        public void FindNodeProblems_Given_ATreeOfFoldersAndAnOrphan_Then_None()
+        {
+            // A node whose parent is not a node goes to the top of the tree in the load, and it is not a problem.
+            ProjectModel project = Project(Scenario()) with
+            {
+                Nodes =
+                [
+                    new ProjectScenarioNodeModel { Id = s_Beta, ParentId = s_Root, NodeType = ProjectScenarioNodeType.Folder, Name = @"Beta" },
+                    new ProjectScenarioNodeModel { Id = s_Gamma, ParentId = s_Beta, NodeType = ProjectScenarioNodeType.Folder, Name = @"Gamma" },
+                    new ProjectScenarioNodeModel { Id = s_Alpha, ParentId = s_Gamma, NodeType = ProjectScenarioNodeType.File, Name = @"Alpha" },
+                    new ProjectScenarioNodeModel { Id = Guid.NewGuid(), ParentId = Guid.NewGuid(), NodeType = ProjectScenarioNodeType.Folder, Name = @"Orphan" },
+                ],
+            };
+
+            PlanCheck.FindNodeProblems(project).ShouldBeEmpty();
+        }
+
+        [Fact]
         public void FindLimitViolations_Given_MoreActivitiesThanTheCompilerTakes_Then_TheCountInTheWordsOfTheCompiler()
         {
             ProjectScenarioModel scenario = Scenario() with
@@ -373,6 +502,22 @@ namespace Zametek.Engine.ProjectPlan.Tests
                 .ShouldBe([@"The number of resources is 1001, which exceeds the maximum supported count of 1000"]);
             PlanCheck.FindLimitViolations(scenario with { ResourceSettings = scenario.ResourceSettings with { Resources = [.. resources.Select(x => x with { IsInactive = false })], AreDisabled = true } })
                 .ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void FindLimitViolations_Given_MoreHolidaysThanTheCalendarTakes_Then_TheCount()
+        {
+            // Each holiday rule costs a read for each range of days that the calendar counts, in the load, where the limit of a
+            // compile does not end it. The maintainer decided the limit on 2026-11-23, after a measurement.
+            HolidayRuleCheck.MaximumHolidayCount.ShouldBe(1_000);
+            List<HolidayModel> holidays = [.. Enumerable.Range(1, HolidayRuleCheck.MaximumHolidayCount + 1).Select(x => new HolidayModel { Id = x, RecurrencePattern = @"FREQ=YEARLY" })];
+            ProjectScenarioModel scenario = Scenario();
+            string violation = @"The number of holidays is 1001, which exceeds the maximum supported count of 1000";
+
+            PlanCheck.FindLimitViolations(scenario with { HolidaySettings = new HolidaySettingsModel { Holidays = holidays } }).ShouldBe([violation]);
+            PlanCheck.FindLimitViolations(scenario with { HolidaySettings = new HolidaySettingsModel { Holidays = [.. holidays.Skip(1)] } }).ShouldBeEmpty();
+            PlanCheck.FindLimitViolations(new ProjectScenarioImportModel { Holidays = holidays }).ShouldBe([violation]);
+            PlanCheck.FindLimitViolations(new ProjectScenarioImportModel { Holidays = [.. holidays.Skip(1)] }).ShouldBeEmpty();
         }
 
         // An import has the same counts as a scenario, and the check gives the same words for them.

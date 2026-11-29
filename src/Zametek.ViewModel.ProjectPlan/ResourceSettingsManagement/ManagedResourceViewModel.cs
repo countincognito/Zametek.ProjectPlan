@@ -38,6 +38,7 @@ namespace Zametek.ViewModel.ProjectPlan
             m_Notes = resource.Notes;
             m_IsExplicitTarget = resource.IsExplicitTarget;
             m_IsInactive = resource.IsInactive;
+            m_IsHiddenFromCharts = resource.IsHiddenFromCharts;
             m_ActivityAllocationType = resource.ActivityAllocationType;
             m_InterActivityAllocationType = resource.InterActivityAllocationType;
             m_UnitCost = resource.UnitCost;
@@ -179,6 +180,27 @@ namespace Zametek.ViewModel.ProjectPlan
             }
         }
 
+        // Not an edit (BeginEdit and EndEdit): an edit gives the core each setting, which compiles, and no compile reads the
+        // switch. A muted change (the dialog of the resources) leaves the push to the manager.
+        private bool m_IsHiddenFromCharts;
+        public bool IsHiddenFromCharts
+        {
+            get => m_IsHiddenFromCharts;
+            set
+            {
+                if (m_IsHiddenFromCharts == value)
+                {
+                    return;
+                }
+                this.RaiseAndSetIfChanged(ref m_IsHiddenFromCharts, value);
+
+                if (!IsEditMuted)
+                {
+                    m_ResourceSettingsManagerViewModel.UpdateChartVisibilityToCore();
+                }
+            }
+        }
+
         private ActivityAllocationType m_ActivityAllocationType;
         public ActivityAllocationType ActivityAllocationType
         {
@@ -307,6 +329,7 @@ namespace Zametek.ViewModel.ProjectPlan
                 Notes = Notes,
                 IsExplicitTarget = IsExplicitTarget,
                 IsInactive = IsInactive,
+                IsHiddenFromCharts = IsHiddenFromCharts,
                 ActivityAllocationType = ActivityAllocationType,
                 InterActivityAllocationType = InterActivityAllocationType,
                 InterActivityPhases = [.. InterActivityPhases],

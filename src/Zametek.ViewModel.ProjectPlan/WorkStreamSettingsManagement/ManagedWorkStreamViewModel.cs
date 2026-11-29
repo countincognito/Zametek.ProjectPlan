@@ -26,6 +26,7 @@ namespace Zametek.ViewModel.ProjectPlan
             Id = workStream.Id;
             m_Name = workStream.Name;
             m_IsPhase = workStream.IsPhase;
+            m_IsHiddenFromCharts = workStream.IsHiddenFromCharts;
             m_DisplayOrder = workStream.DisplayOrder;
             m_ColorFormat = workStream.ColorFormat;
             m_IsEditMuted = false;
@@ -60,6 +61,27 @@ namespace Zametek.ViewModel.ProjectPlan
             }
         }
 
+        // Not an edit (BeginEdit and EndEdit): an edit gives the core each setting, which compiles, and no compile reads the
+        // switch. A muted change (the dialog of the work streams) leaves the push to the manager.
+        private bool m_IsHiddenFromCharts;
+        public bool IsHiddenFromCharts
+        {
+            get => m_IsHiddenFromCharts;
+            set
+            {
+                if (m_IsHiddenFromCharts == value)
+                {
+                    return;
+                }
+                this.RaiseAndSetIfChanged(ref m_IsHiddenFromCharts, value);
+
+                if (!IsEditMuted)
+                {
+                    m_WorkStreamSettingsManagerViewModel.UpdateChartVisibilityToCore();
+                }
+            }
+        }
+
         private int m_DisplayOrder;
         public int DisplayOrder
         {
@@ -90,6 +112,7 @@ namespace Zametek.ViewModel.ProjectPlan
                 Id = Id,
                 Name = Name,
                 IsPhase = IsPhase,
+                IsHiddenFromCharts = IsHiddenFromCharts,
                 DisplayOrder = DisplayOrder,
                 ColorFormat = ColorFormat,
             };
