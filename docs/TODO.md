@@ -103,11 +103,11 @@ This file lists the maintainer-internal engineering intents that must version wi
 
 - [ ] **Let the release workflow check CI, and decide on provenance and signatures** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
-  Since 0.11.0-beta.3, `release.yml` gives `contents: write` only to the job `create-release`. A first job checks the name of the tag against SemVer, and each script gets the name through the environment. The release is a draft until each file is there, and `SHA256SUMS.txt` has the SHA-256 checksum of each file. The tag of beta.3 is the first run of these changes. Three things remain:
+  Since 0.11.0-beta.3, `release.yml` gives `contents: write` only to the job `create-release`. A first job checks the name of the tag against SemVer, and each script gets the name through the environment. The release is a draft until each file is there, and `SHA256SUMS.txt` has the SHA-256 checksum of each file. The tag v0.11.0-beta.3 was the first run of these changes, on 2026-11-29. Each of the 9 jobs passed, and the release has the 14 archives and `SHA256SUMS.txt`. Each line of `SHA256SUMS.txt` is equal to the digest that GitHub gives for its file. Three things remain:
 
   1. **No test.** The workflow runs no test, and it does not make sure that CI passed for the commit of the tag. A tag on any commit makes a release.
   2. **Provenance and signatures.** A release has no attestation of the build. The programs for Windows and the MSI have no signature. The programs for macOS have only the signature that the SDK makes. An attestation needs a new pinned action and the permissions `id-token` and `attestations`. A signature costs money, and the maintainer decides.
-  3. **A run that fails.** A run that fails after it makes the draft leaves the draft in the list of the releases. A second run for the same tag then probably makes a second draft. Delete the first draft before a second run. Nobody ran the workflow after these changes.
+  3. **A run that fails.** A run that fails after it makes the draft leaves the draft in the list of the releases. A second run for the same tag then probably makes a second draft. Delete the first draft before a second run. The only run after these changes passed. Thus, nobody saw a run that fails after it makes the draft, and nobody tested a second run for the same tag.
 
 - [ ] **Make sure that the MSI does not repair itself for a second user** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
