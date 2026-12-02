@@ -1124,26 +1124,24 @@ namespace Zametek.ViewModel.ProjectPlan
 
         public void SaveLayout()
         {
-            lock (m_Lock)
-            {
-                // Docks.
-                //DockSerializer serializer = new(m_ServiceProvider);
-                string layoutContent = m_DockSerializer.Serialize(Layout);
-                m_SettingService.DockLayout = layoutContent;
+            // The command calls this method on the UI thread, because the Dock objects belong to that thread. The other
+            // holders of m_Lock do not read the layout, and thus this method does not take the lock.
 
-                // DataGrids.
-                m_DataGridLayoutManager.SaveDataGridModels();
-            }
+            // Docks.
+            //DockSerializer serializer = new(m_ServiceProvider);
+            string layoutContent = m_DockSerializer.Serialize(Layout);
+            m_SettingService.DockLayout = layoutContent;
+
+            // DataGrids.
+            m_DataGridLayoutManager.SaveDataGridModels();
         }
-
-        private async Task SaveLayoutInternalAsync() => await Task.Run(SaveLayout);
 
         public async Task SaveLayoutAsync()
         {
             try
             {
                 IsMainBusy = true;
-                await SaveLayoutInternalAsync();
+                SaveLayout();
             }
             catch (Exception ex)
             {
@@ -1223,37 +1221,36 @@ namespace Zametek.ViewModel.ProjectPlan
 
         public void ResetLayout()
         {
-            lock (m_Lock)
+            // The command calls this method on the UI thread, because the Dock objects belong to that thread. The close of
+            // the layout reads the size of each floating window, and the new layout makes the views of the tabs. The other
+            // holders of m_Lock do not read the layout, and thus this method does not take the lock.
+
+            // Docks.
+            if (Layout is not null)
             {
-                // Docks.
-                if (Layout is not null)
+                if (Layout.Close.CanExecute(null))
                 {
-                    if (Layout.Close.CanExecute(null))
-                    {
-                        Layout.Close.Execute(null);
-                    }
+                    Layout.Close.Execute(null);
                 }
-
-                IRootDock? layout = m_DockFactory.CreateLayout();
-                if (layout is not null)
-                {
-                    Layout = layout;
-                    m_DockFactory.InitLayout(layout);
-                }
-
-                // DataGrids.
-                m_DataGridLayoutManager.ResetDataGridModels();
             }
-        }
 
-        private async Task ResetLayoutInternalAsync() => await Task.Run(ResetLayout);
+            IRootDock? layout = m_DockFactory.CreateLayout();
+            if (layout is not null)
+            {
+                Layout = layout;
+                m_DockFactory.InitLayout(layout);
+            }
+
+            // DataGrids.
+            m_DataGridLayoutManager.ResetDataGridModels();
+        }
 
         public async Task ResetLayoutAsync()
         {
             try
             {
                 IsMainBusy = true;
-                await ResetLayoutInternalAsync();
+                ResetLayout();
             }
             catch (Exception ex)
             {

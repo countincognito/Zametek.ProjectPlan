@@ -51,9 +51,28 @@ namespace Zametek.View.ProjectPlan.Tests
     {
         protected override void Load(ContainerBuilder builder)
         {
-            builder.RegisterType<BrowserSettingService>().As<ISettingService>().SingleInstance();
+            builder.RegisterType<TestSettingService>().As<ISettingService>().AsSelf().SingleInstance();
             builder.RegisterType<TestDialogService>().As<IDialogService>().AsSelf().SingleInstance();
             builder.RegisterType<UnavailableMicrosoftProjectFileImporter>().As<IMicrosoftProjectFileImporter>().SingleInstance();
+        }
+    }
+
+    /// <summary>
+    /// The settings of the browser head, in memory. Each save of the dock layout also records if the UI thread did it.
+    /// </summary>
+    public sealed class TestSettingService
+        : BrowserSettingService
+    {
+        public List<bool> DockLayoutSavesOnTheUIThread { get; } = [];
+
+        public override string DockLayout
+        {
+            get => base.DockLayout;
+            set
+            {
+                DockLayoutSavesOnTheUIThread.Add(Dispatcher.UIThread.CheckAccess());
+                base.DockLayout = value;
+            }
         }
     }
 

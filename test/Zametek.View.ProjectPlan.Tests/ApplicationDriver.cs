@@ -32,6 +32,8 @@ namespace Zametek.View.ProjectPlan.Tests
             m_Window = window;
             m_Fixture = fixture;
             m_Dialogs = container.Resolve<TestDialogService>();
+            Settings = container.Resolve<TestSettingService>();
+            GridLayouts = container.Resolve<IDataGridLayoutManager>();
             Main = container.Resolve<IMainViewModel>();
             Core = container.Resolve<ICoreViewModel>();
             Project = container.Resolve<IProjectScenarioManagerViewModel>();
@@ -45,6 +47,10 @@ namespace Zametek.View.ProjectPlan.Tests
             ArrowGraph = (InteractiveGraphViewModel)((ArrowGraphManagerViewModel)container.Resolve<IArrowGraphManagerViewModel>()).Interactive;
             VertexGraph = (InteractiveGraphViewModel)((VertexGraphManagerViewModel)container.Resolve<IVertexGraphManagerViewModel>()).Interactive;
         }
+
+        public TestSettingService Settings { get; }
+
+        public IDataGridLayoutManager GridLayouts { get; }
 
         public IMainViewModel Main { get; }
 
