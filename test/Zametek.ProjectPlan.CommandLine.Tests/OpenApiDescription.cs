@@ -2,7 +2,8 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Json.Schema;
+using LateApexEarlySpeed.Json.Schema;
+using LateApexEarlySpeed.Json.Schema.Common;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -24,24 +25,23 @@ namespace Zametek.ProjectPlan.CommandLine.Tests
         private static readonly string[] s_Bases = [@"Problem"];
 
         // The results are listed, as they are otherwise only valid or not, and a document that is not valid would have no errors to
-        // show for it. The formats - a date, a URI - are checked as they are, which JsonSchema.Net does of its own accord: a test
-        // of this class says so.
-        private static readonly EvaluationOptions s_Evaluation = new() { OutputFormat = OutputFormat.List };
+        // show for it. The formats - a date, a URI - are checked too, because ValidateFormat asks for it: a test of the class
+        // OpenApiDescriptionTests says so.
+        private static readonly JsonSchemaOptions s_Validation = new() { OutputFormat = OutputFormat.List, ValidateFormat = true };
 
-        private readonly SchemaRegistry m_Registry = new();
-        private readonly BuildOptions m_Options;
-        private readonly Dictionary<string, JsonSchema> m_Anonymous = [];
+        // The strict schema of each component, by the URI that a reference to it has after Rewrite.
+        private readonly Dictionary<Uri, string> m_Components = [];
+        private readonly Dictionary<string, JsonValidator> m_Validators = [];
 
         private OpenApiDescription(JsonObject root)
         {
             Root = root;
-            m_Options = new BuildOptions { SchemaRegistry = m_Registry };
 
             foreach ((string name, JsonNode? schema) in Components(@"schemas"))
             {
                 JsonNode strict = Rewrite(schema ?? throw new InvalidOperationException(), isComponent: !s_Bases.Contains(name))
                     ?? throw new InvalidOperationException();
-                JsonSchema.Build(JsonSerializer.SerializeToElement(strict), m_Options, new Uri(c_SchemaBase + name));
+                m_Components[new Uri(c_SchemaBase + name)] = strict.ToJsonString();
             }
         }
 
@@ -122,15 +122,14 @@ namespace Zametek.ProjectPlan.CommandLine.Tests
         {
             ArgumentNullException.ThrowIfNull(schema);
 
-            JsonSchema built = Build(schema);
-            EvaluationResults results = built.Evaluate(instance, s_Evaluation);
+            ValidationResult result = Build(schema).Validate(instance, s_Validation);
 
-            if (results.IsValid)
+            if (result.IsValid)
             {
                 return [];
             }
 
-            string[] errors = [.. Errors(results).Distinct()];
+            string[] errors = [.. result.ValidationErrors.Select(x => $@"{x.InstanceLocation} {x.Keyword}: {x.ErrorMessage}").Distinct()];
             return errors.Length > 0 ? errors : [@"does not fit the schema"];
         }
 
@@ -248,37 +247,25 @@ namespace Zametek.ProjectPlan.CommandLine.Tests
             };
         }
 
-        private JsonSchema Build(JsonNode schema)
+        // A validator for a schema of the description, with the strict schema of each component that a reference can point to. A
+        // schema that is checked again uses the validator that it had.
+        private JsonValidator Build(JsonNode schema)
         {
-            JsonNode copy = Rewrite(schema) ?? throw new InvalidOperationException();
-            string key = copy.ToJsonString();
+            string key = (Rewrite(schema) ?? throw new InvalidOperationException()).ToJsonString();
 
-            if (!m_Anonymous.TryGetValue(key, out JsonSchema? built))
+            if (!m_Validators.TryGetValue(key, out JsonValidator? validator))
             {
-                built = JsonSchema.Build(JsonSerializer.SerializeToElement(copy), m_Options, new Uri($@"https://zpp.test/anonymous/{m_Anonymous.Count}"));
-                m_Anonymous[key] = built;
-            }
+                validator = new JsonValidator(key);
 
-            return built;
-        }
-
-        private static IEnumerable<string> Errors(EvaluationResults results)
-        {
-            if (results.Errors is not null)
-            {
-                foreach ((string keyword, string message) in results.Errors)
+                foreach ((Uri id, string component) in m_Components)
                 {
-                    yield return $@"{results.InstanceLocation} {keyword}: {message}";
+                    validator.AddExternalDocument(component, id);
                 }
+
+                m_Validators[key] = validator;
             }
 
-            foreach (EvaluationResults detail in results.Details ?? [])
-            {
-                foreach (string error in Errors(detail))
-                {
-                    yield return error;
-                }
-            }
+            return validator;
         }
 
         [GeneratedRegex(@"^[-+]?[0-9]+$")]

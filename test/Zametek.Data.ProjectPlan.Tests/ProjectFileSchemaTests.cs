@@ -1,4 +1,5 @@
-using Json.Schema;
+using LateApexEarlySpeed.Json.Schema;
+using LateApexEarlySpeed.Json.Schema.Common;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Shouldly;
@@ -71,27 +72,17 @@ namespace Zametek.Data.ProjectPlan.Tests
             ProjectFileSchema.Minimums.Keys.Where(x => !used.Contains(x)).ShouldBeEmpty();
         }
 
-        // What is wrong with a file, as the schema says: nothing, when it fits the schema.
+        // What is wrong with a file, as the schema says: nothing, when it fits the schema. The formats - a uuid, a date and time -
+        // are checked too. A validator does that only when it is asked to, because the schema names the dialect 2020-12.
         private static IReadOnlyList<string> Problems(string json)
         {
-            var options = new BuildOptions { SchemaRegistry = new SchemaRegistry() };
-            JsonSchema schema = JsonSchema.Build(JsonDocument.Parse(ProjectFileSchema.BuildText()).RootElement, options, new Uri(ProjectFileSchema.SchemaId));
-            EvaluationResults results = schema.Evaluate(JsonDocument.Parse(json).RootElement, new EvaluationOptions { OutputFormat = OutputFormat.List });
+            var validator = new JsonValidator(ProjectFileSchema.BuildText());
+            using JsonDocument document = JsonDocument.Parse(json);
+            ValidationResult result = validator.Validate(document.RootElement, new JsonSchemaOptions { OutputFormat = OutputFormat.List, ValidateFormat = true });
 
-            return results.IsValid ? [] : [.. Errors(results).Distinct().DefaultIfEmpty(@"does not fit the schema")];
-        }
-
-        private static IEnumerable<string> Errors(EvaluationResults results)
-        {
-            foreach ((string keyword, string message) in results.Errors ?? new Dictionary<string, string>())
-            {
-                yield return $@"{results.InstanceLocation} {keyword}: {message}";
-            }
-
-            foreach (string error in (results.Details ?? []).SelectMany(Errors))
-            {
-                yield return error;
-            }
+            return result.IsValid
+                ? []
+                : [.. result.ValidationErrors.Select(x => $@"{x.InstanceLocation} {x.Keyword}: {x.ErrorMessage}").Distinct().DefaultIfEmpty(@"does not fit the schema")];
         }
 
         // The file as zpp writes it (ProjectFileSave): indented, and with no member that is null.
@@ -201,6 +192,23 @@ namespace Zametek.Data.ProjectPlan.Tests
             IReadOnlyList<string> problems = Problems(c_Minimal.Replace(@"""MostLikelyDuration"": 5", @"""MostLikelyDuration"": -3", StringComparison.Ordinal));
 
             problems.ShouldContain(x => x.Contains(@"/Files/0/Scenario/DependentActivities/0/Activity/MostLikelyDuration minimum", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void Validate_Given_AnIdThatIsNotAUuid_Then_TheSchemaRefusesItsFormat()
+        {
+            // The schema gives each id of a scenario the format uuid, and the check holds a file to the formats.
+            IReadOnlyList<string> problems = Problems(c_Minimal.Replace(@"""Root"": ""00000000-0000-0000-0000-000000000001""", @"""Root"": ""not-a-uuid""", StringComparison.Ordinal));
+
+            problems.ShouldContain(x => x.Contains(@"/Root format", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void Validate_Given_AStartThatIsNotADateAndTime_Then_TheSchemaRefusesItsFormat()
+        {
+            IReadOnlyList<string> problems = Problems(c_Minimal.Replace(@"""2026-11-02T00:00:00+00:00""", @"""yesterday""", StringComparison.Ordinal));
+
+            problems.ShouldContain(x => x.Contains(@"/Files/0/Scenario/ProjectStart format", StringComparison.Ordinal));
         }
 
         [Fact]

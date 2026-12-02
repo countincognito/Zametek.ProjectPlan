@@ -314,9 +314,11 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   - Irihi.Ursa 2.2.0 (2.3.1) and Xaml.Behaviors.Avalonia 12.0.7 (12.1.5).
   - DynamicData 9.4.33 (9.5.0) and Splat.Autofac 20.2.0 (21.0.0, because 22 needs Splat 22).
-  - Ical.Net 5.2.3 (5.2.4) and JsonSchema.Net 9.4.0 (9.7.1).
+  - Ical.Net 5.2.3 (5.2.4).
 
   *(2026-12-02)* For 0.11.0-rc.1, Avalonia moves to 12.1.6, MessageBox.Avalonia to 12.1.0 and MPXJ.Net to 16.11.0. These are the newest versions of their lines, and thus the list does not give them now. `Microsoft.Extensions.*` moves to 10.0.15. The list had two wrong lines: ReactiveUI.Avalonia and Svg.Controls.Skia.Avalonia have reasons to hold, and the list of holds above now gives them. ReactiveUI.Avalonia 14.7.1 is not a newer version. It is an old numbering for Avalonia 11 (it needs Avalonia 11.0.0 and ReactiveUI 19.4.1), and nuget.org marks it as deprecated.
+
+  *(2026-12-02)* LateApexEarlySpeed.Json.Schema 5.0.0 (BSD-3-Clause) replaces JsonSchema.Net in the tests, because the licence of JsonSchema.Net from 9.0.0 (OSMFEULA.txt) asks for the Open Source Maintenance Fee.
 
   *(2026-11-23)* This list had Markdown.Avalonia.SyntaxHigh 11.0.3 (12.0.2). Nothing used that package, and 0.11.0-beta.3 removes the reference.
 
