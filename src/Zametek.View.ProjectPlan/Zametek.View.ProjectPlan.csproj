@@ -16,7 +16,7 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
     <PackageReference Include="Dock.Avalonia" Version="12.1.0.6" />
     <PackageReference Include="Irihi.Ursa" Version="2.2.0" />
-    <PackageReference Include="MessageBox.Avalonia" Version="12.0.0" />
+    <PackageReference Include="MessageBox.Avalonia" Version="12.1.0" />
 	  <PackageReference Include="ReactiveUI.Avalonia" Version="12.1.2" />
 	  <PackageReference Include="ScottPlot.Avalonia" Version="5.1.59" />
 	  <PackageReference Include="Semi.Avalonia" Version="12.1.0.1" />
