@@ -41,7 +41,7 @@ AutomaticGraphLayout.Drawing 1.1.12
   Copyright: Copyright (c) Microsoft Corporation
   Project: https://github.com/microsoft/automatic-graph-layout
 
-Avalonia 12.1.3
+Avalonia 12.1.6
   License: MIT
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
@@ -51,7 +51,7 @@ Avalonia.Angle.Windows.Natives 2.1.27548.20260419
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/
 
-Avalonia.Controls.ColorPicker 12.1.3
+Avalonia.Controls.ColorPicker 12.1.6
   License: MIT
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
@@ -61,57 +61,57 @@ Avalonia.Controls.DataGrid 12.1.2
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
 
-Avalonia.Desktop 12.1.3
+Avalonia.Desktop 12.1.6
   License: MIT
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
 
-Avalonia.Fonts.Inter 12.1.3
+Avalonia.Fonts.Inter 12.1.6
   License: MIT
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
 
-Avalonia.FreeDesktop 12.1.3
+Avalonia.FreeDesktop 12.1.6
   License: MIT
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
 
-Avalonia.FreeDesktop.AtSpi 12.1.3
+Avalonia.FreeDesktop.AtSpi 12.1.6
   License: MIT
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
 
-Avalonia.HarfBuzz 12.1.3
+Avalonia.HarfBuzz 12.1.6
   License: MIT
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
 
-Avalonia.Native 12.1.3
+Avalonia.Native 12.1.6
   License: MIT
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
 
-Avalonia.Remote.Protocol 12.1.3
+Avalonia.Remote.Protocol 12.1.6
   License: MIT
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
 
-Avalonia.Skia 12.1.3
+Avalonia.Skia 12.1.6
   License: MIT
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
 
-Avalonia.Themes.Simple 12.1.3
+Avalonia.Themes.Simple 12.1.6
   License: MIT
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
 
-Avalonia.Win32 12.1.3
+Avalonia.Win32 12.1.6
   License: MIT
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
 
-Avalonia.X11 12.1.3
+Avalonia.X11 12.1.6
   License: MIT
   Copyright: Copyright 2013-2026 © The AvaloniaUI Project
   Project: https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link
