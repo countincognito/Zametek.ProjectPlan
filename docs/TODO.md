@@ -1,6 +1,28 @@
 # TODO
 
-This file lists the maintainer-internal engineering intents that must version with the source code. GitHub issues take the bugs and the feature requests of users. Items that stay valid after the spin-out of Zametek.Graphs.Avalonia belong in [src/Zametek.Graphs.Avalonia/TODO.md](../src/Zametek.Graphs.Avalonia/TODO.md). Put a date on each entry when you add it. Delete the entry when you complete the work.
+This file lists the maintainer-internal engineering intents that must version with the source code. GitHub issues take the bugs and the feature requests of users. An entry from an issue holds only the notes of the maintainer, and the issue stays the place of the request. Items that stay valid after the spin-out of Zametek.Graphs.Avalonia belong in [src/Zametek.Graphs.Avalonia/TODO.md](../src/Zametek.Graphs.Avalonia/TODO.md). Put a date on each entry when you add it. Delete the entry when you complete the work.
+
+- [ ] **Put the edge of the tracked progress on a Gantt bar at the date of the completed working days** *(2026-12-02, from [issue 126](https://github.com/countincognito/Zametek.ProjectPlan/issues/126) of the repository)*
+
+  The issue reports that the overlay of the tracked progress on a Gantt bar is not correct when the bar crosses non-working days.
+
+  `TrackerAnnotation` in `GanttChartManagerViewModel` puts the right edge of the overlay at `start + ((end - start) * tracker.PercentageComplete / 100)`. Thus, the overlay is a share of the width of the bar. With dates on, the two ends of a bar are calendar dates (`ChartHelper.CalculateChartStartTimeXValue` and `CalculateChartFinishTimeXValue`). Thus, a bar includes its non-working days, and the overlay can end in a weekend. With dates off, the axis counts working days, and the overlay is correct. Nobody ran the case in the application.
+
+  Put the edge at the date that the completed working days reach from the start of the activity. Decide what a part of a working day shows: a round to whole days, or an edge inside the day. Add a test with a bar that crosses a weekend. The work is small to medium.
+
+  On 2026-12-02, the maintainer put this into the scope of 0.11.0-rc.1. Nobody started it.
+
+- [ ] **Keep the place, the size and the state of the main window** *(2026-12-02, from [issue 135](https://github.com/countincognito/Zametek.ProjectPlan/issues/135) of the repository)*
+
+  The issue asks that the application opens on the same screen, at the same place and with the same size as at its last close. This includes the maximized state of the window.
+
+  Nothing keeps these values today. `AppSettingsModel` has no such value, and `MainWindow.axaml` sets none. The checks of f08311c0 in the built application saw a different place of the main window at each start.
+
+  Keep the values at the close, and use them at the start. Use the default place when the saved place is not on a screen. A change of the monitors can cause this. Keep the size of the normal window also when the window closes maximized. The change touches the start of the application (`App.axaml.cs`) and the settings file.
+
+  Under Wayland on Linux, a program cannot set the place of its window. Nobody can do a check on macOS or on a Linux desktop here. The work is medium.
+
+  On 2026-12-02, the maintainer put this into the scope of 0.11.0-rc.1. Do it as the last change of the source code before the freeze of 0.11.0-rc.1. Nobody started it.
 
 - [ ] **Examine the other behaviors of a grid that Dock keeps, and keep the sort of a grid** *(2026-12-02, from the fix of the scroll position of a grid)*
 
@@ -10,6 +32,62 @@ This file lists the maintainer-internal engineering intents that must version wi
      - `ResetDataGridModels` resets only the grids on show, and it removes the kept layout of each grid. Its only caller, `MainViewModel.ResetLayout`, also makes a new layout. A headless measurement showed a new view of the activities tab after a reset. Nobody checked if a hidden tab also gets a new view. If it does not, its grid keeps its old columns after a reset.
      - A change of scenario commits an open cell edit only in the grids on show (`ICommitEditHandler.CommitActions`). Nobody examined if a grid keeps an open edit when it leaves the visual tree.
   2. **The sort of a grid.** After a change of tab, the sort of a grid is gone, and the grid shows the rows in the order of `ItemsSource`. This also occurred with Dock 12.1.0. The scroll behavior then shows the item that was at the top, but in the order with no sort.
+
+- [ ] **Give a range of probability to the forecast of the earned value** *(2026-12-02, from [issue 131](https://github.com/countincognito/Zametek.ProjectPlan/issues/131) of the repository)*
+
+  The issue asks for a forecast of the earned value with a probability. The variance between the estimates and the actual results gives the range. A comment adds that this can also make the chart of the earned value smoother.
+
+  Today, the chart of the earned value has projections (`ResourceSchedulingService`). A line through the origin, fitted to the tracked progress, gives one finish time. A line fitted to the effort gives one final effort. The projections have no range. Since 0.11.0, the schedule simulation gives the chance of a finish date in a different way. It uses the three estimates of each activity, and not the tracked progress.
+
+  Decide the source of the variance first, for example the actual durations of the complete activities against their estimates. Then decide how the chart shows the range, for example with lines for some percentiles. The work is medium to large.
+
+- [ ] **Decide what a decompression optimizer does** *(2026-12-02, from [issue 128](https://github.com/countincognito/Zametek.ProjectPlan/issues/128) of the repository)*
+
+  The issue asks for an optimizer that stretches a part of the network. The issue has one sentence, and it gives no rule for the best result. Nothing in the application does this today. A comment on issue 57 calls this the next step after issue 57. The entries "Suggestion: find the decision points of the time–cost–risk curve" and "Suggestion: let the scheduler prefer task continuity" are near to it.
+
+  Design it first: how the user chooses the part of the network, what makes a result better (the cost, the risk, or a point of the time–cost–risk curve), and the limits of a stretch. The work is very large.
+
+- [ ] **Show one panel on the full screen for a short time, with a key** *(2026-12-02, from [issue 125](https://github.com/countincognito/Zametek.ProjectPlan/issues/125) of the repository)*
+
+  The issue asks for a key that shows one chart or panel on the full screen for a short time. Today, a user must float the panel, move it, change its size and dock it again.
+
+  Nothing does this today. The keys of the main view are for the commands of the menus (`MainView.axaml`). The menu of a dock has Float, Dock, Dock as Tabbed Document and Auto Hide.
+
+  One way is a floating window of Dock with the size of the screen. The float of Dock caused two faults on 2026-12-02 (81800e8e and f08311c0), and thus examine that path first. Also decide the key, and what occurs when the layout changes during the full screen. The work is medium.
+
+- [ ] **Give resources to activities through work streams or skill tags** *(2026-12-02, from [issue 74](https://github.com/countincognito/Zametek.ProjectPlan/issues/74) of the repository)*
+
+  The issue asks for a quicker way to try different groups of resources. Its first form gives resources to work streams, and an activity with no target resources then takes a resource of its work stream. A later comment proposes skill tags: a resource has skills, and an activity names the skills that it must have.
+
+  In this application, an activity names its target resources. A work stream is only a label of activities, or a phase for the cost of an indirect resource. In 2024, the maintainer proposed an edit of the target resources of more than one activity at one time. This is there since e96f9a3a (2025-01-07).
+
+  The dialog "Edit Activities" applies to all the selected activities. When its box for the target resources is on, the dialog replaces the target resources of each selected activity. A second box does the same for the operator. The dialog cannot add one resource to lists that are different.
+
+  Skill tags are not there. They need new data in the model and in the file format: the skills of a resource and the skills of an activity. Before the compile, one skill can become a list of target resources with the operator OR. A set of skills that one resource must have can do the same. Then the scheduler (Zametek.Maths.Graphs) does not change.
+
+  A rule that lets two resources share the skills of one activity needs a change of the scheduler. Decide the rule first. The work is large.
+
+- [ ] **Track the progress of an activity through its sub-activities** *(2026-12-02, from [issue 65](https://github.com/countincognito/Zametek.ProjectPlan/issues/65) of the repository)*
+
+  The issue asks for a list of sub-activities with weights for each activity. A user marks a sub-activity as complete, and the progress of the activity is the sum of the weights of its complete sub-activities. A comment proposes a log of these completions in place of the grid of the tracking panel. A second comment says that a change of the MS Project import must be a separate issue.
+
+  Nothing of this is there. A tracker of an activity holds a percentage for one day (`ActivityTrackerModel`). The change needs a new version of the file format, a new tracking model, a new tracking panel and new rules for the earned value. Decide first how a plan of today, with its percentages, goes to the new model. The work is very large.
+
+- [ ] **Decide if the resources of an activity count during its free slack** *(2026-12-02, from [issue 57](https://github.com/countincognito/Zametek.ProjectPlan/issues/57) of the repository)*
+
+  The issue is about an activity at the end of the network. It asks that the cost of a plan includes the resources of that activity during its free slack. A comment calls this the first step, and issue 128 the next step. In 2024, the maintainer wrote that a planning tool cannot model this by itself, because the user decides where the extra float goes.
+
+  Part of this is there. Take a resource with the inter-activity allocation Direct or Indirect. It counts on each day from the start of its first activity to the finish of its last activity (`ResourceScheduleBuilder` in Zametek.Maths.Graphs). Thus, the days between two activities of a resource count. The free slack after the last activity of a resource does not count.
+
+  A change of this rule changes the direct cost of each plan that has such free slack. It changes Zametek.Maths.Graphs or the metrics of the application. The maintainer must decide the rule first. The work is medium to large.
+
+- [ ] **Show the dependencies of the selected activity in each view** *(2026-12-02, from [issue 9](https://github.com/countincognito/Zametek.ProjectPlan/issues/9) of the repository)*
+
+  The issue asks that a selection of an activity shows its predecessors and its successors. Each kind gets a different color, and the critical path gets colors of its own. Comments ask for this in all the views at one time: the activities grid, the Gantt chart, the arrow graph and the vertex graph. They also ask for this for the activity under the pointer.
+
+  Part of this is there. The Gantt chart has "Show Connections" (`GanttChartShowConnections`). It marks the chosen activities, their predecessors and their successors with arrows. But no view shares its selection with a different view. The activities grid keeps its selection in `ActivitiesManagerViewModel`, and each graph keeps a selection of its own nodes (`IGraphNodeViewModel.IsSelected`).
+
+  First, design a selection that all the views share. Decide the owner of the selection and the effect of a selection of more than one activity. Also decide how the pointer marks an activity with no click. The work is large.
 
 - [ ] **Say on a chart that it does not show hidden parts** *(2026-11-25, from the review of the branch)*
 
@@ -131,7 +209,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   1. **The packages of the desktop application.** `ThirdPartyNoticesTests` compares the file with the `deps.json` file of `zpp` only, because no test project has the build of the desktop application. Thus, the file can lack a package that only the desktop application ships, and no test fails.
   2. **The texts that are not from a file.** The text of the MS-PL (Svg.Custom) is the published text, written into the script, because no file on the computer had it. The copyright of MSAGL and of Inter is from their projects, because the packages do not give it. Read these against the projects.
-  3. **The LGPL of MPXJ.** The license of MPXJ.Net is the LGPL 2.1 or later. A release puts it into one file with the program (`PublishSingleFile`). The LGPL asks that a user can change the library and use the program with the changed library. The review did not decide if a single file permits this, and this entry is not legal advice.
+  3. **The LGPL of MPXJ.** The license of MPXJ.Net is the LGPL 2.1 or later. A release puts it into one file with the program (`PublishSingleFile`). The LGPL asks that a user can change the library and use the program with the changed library. The review did not decide if a single file permits this, and this entry is not legal advice. *(2026-12-02)* The maintainer decided to keep the single file.
 
 - [ ] **Do three smaller things for the build and the packages** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
@@ -150,6 +228,8 @@ This file lists the maintainer-internal engineering intents that must version wi
   Each of these imports ended with one problem, because the formula in `General!A2` gives a number and not a date. Nobody ran a formula over a full sheet, which has about 50 times the cells, or a workbook with thousands of formulas.
 
   Read only the kept result (`CachedValue`), and report a formula that has none as a problem of its cell. `XlsxScenarioImportContractTests` says today that the import calculates such a formula. Thus, this changes the contract of the import, and the maintainer decides. A second choice is to refuse a workbook that has a formula with no kept result.
+
+  *(2026-12-02)* The maintainer decided on the second choice: the import refuses a workbook that has a formula with no kept result. This is for 0.11.0-rc.1. Nobody started it.
 
 - [ ] **Do not let a slow download hold a place of a job** *(2026-11-20, from the review of 0.11.0-beta.2)*
 
@@ -196,6 +276,8 @@ This file lists the maintainer-internal engineering intents that must version wi
   Since 0.11.0-beta.2, the desktop keeps a recovery copy of a plan with changes, every 5 minutes and before it ends after an exception. The next start asks about a copy that a run left. The menu "Settings" has the item "Keep a Recovery Copy". The copies are in the folder `recovery`, next to the settings and the logs (`.zametek/projectplan.net` in the folder of the user). The wiki does not say this.
 
   The time between two copies is 5 minutes, and no setting changes it. Decide if a user needs to change it.
+
+  *(2026-12-02)* The maintainer decided to write a draft of the page before 0.11.0-rc.1. A draft is outside the repository and outside the wiki, and nobody published it. The question of a setting for the 5 minutes stays open.
 
 - [ ] **Do not read `OrderableActivities` on the thread of a compile** *(2026-11-14, from the review of `src`)*
 
