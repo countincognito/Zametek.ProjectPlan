@@ -2,36 +2,14 @@
 
 This file lists the maintainer-internal engineering intents that must version with the source code. GitHub issues take the bugs and the feature requests of users. Items that stay valid after the spin-out of Zametek.Graphs.Avalonia belong in [src/Zametek.Graphs.Avalonia/TODO.md](../src/Zametek.Graphs.Avalonia/TODO.md). Put a date on each entry when you add it. Delete the entry when you complete the work.
 
-- [ ] **Let a grid keep its scroll position after more than one change of tab** *(2026-12-02, from the investigation of 2026-11-30 in the built application)*
+- [ ] **Examine the other behaviors of a grid that Dock keeps, and keep the sort of a grid** *(2026-12-02, from the fix of the scroll position of a grid)*
 
-  `DataGridPersistScrollBehavior` keeps the top row of a grid when the user changes the tab, and shows that row again on the return. Since 0.11.0-alpha, only the first change of tab and return is correct. Each later return goes to the row from before the first change, and not to the row from before the last change.
+  Since the package bump 944c379e (Dock 12.1.0.6), Dock keeps the view of a tab that is not on show. Thus, at each change of tab, Xaml.Behaviors detaches the behaviors of a grid, and then attaches them again to the same grid. Since 2026-12-02, `DataGridPersistScrollBehavior` keeps the top row when it detaches. Two points remain:
 
-  A check of the built desktop application showed this in the grid of the activities and in the grid of the resource settings. In the grid of the resource metrics, the log of the check showed the cause, but nobody scrolled that grid. Nobody checked the other five grids that use the behavior: graph settings, holidays, work streams, progress tracking and simulation metrics.
-
-  **The cause.** The package bump 944c379e (2026-09-27) changed Dock from 12.1.0 to 12.1.0.6. Since then, Dock keeps the view of a tab when the tab is hidden. Before, Dock made a new view at each return. Xaml.Behaviors detaches the behaviors of the grid when the tab is hidden. With a kept view, it attaches them again to the same grid on the return.
-
-  `OnDetaching` of `DataGridPersistScrollBehavior` sets `m_VerticalScrollBar` to null. The template of the kept grid is already applied, and thus `TemplateApplied` does not occur a second time. Thus, `OnTemplateApplied` does not find the scroll bar again, and `SaveScrollPosition` returns at its null check on each `LayoutUpdated`. `OnLoaded` still restores the kept row, which is the row from before the first change. Without that restore, a return shows the top, because the grid sets its scroll bar to 0 when it leaves the screen.
-
-  Each release from v0.11.0-alpha to v0.11.0-beta.3 has Dock 12.1.0.6 and the same file of the behavior, and thus the fault. The file of the behavior is the same as in v0.10.1.
-
-  **The evidence.** A Debug build with temporary log lines in the behavior gave these results. Each run scrolled `ActivitiesGrid`, changed the tab and came back, two times:
-
-  - v0.10.1 and ceb80d16 (the parent of 944c379e): a new grid at each return, and the correct row at the second return.
-  - 944c379e and e64c0ec8: the same grid at each return, and the row from before the first change at the second return.
-  - 944c379e with the four Dock packages at 12.1.0 (the other packages as in 944c379e): a new grid at each return, and the correct row.
-  - e64c0ec8 with Xaml.Behaviors at 12.0.5: the same fault. Thus, the bump of Xaml.Behaviors in 944c379e is not the cause.
-
-  A temporary headless test in `Zametek.View.ProjectPlan.Tests` did two such round trips on e64c0ec8, with `sample_v0_6_1.zpp`. The first return kept row 11. The second return showed row 11 and not row 26, and the test failed.
-
-  Nobody found which patch of Dock from 12.1.0.1 to 12.1.0.6 made the change. Nobody floated or re-docked a tab with a scrolled grid. Nobody ran the Release build or the MSIX build. Each change of tab now also detaches and attaches `DataGridPersistLayoutBehavior`, `DataGridCommitEditBehavior` and `FadeInBehavior` again. Nobody examined if they assume one attach for each grid.
-
-  **The fix.** Find the scroll bar again when the behavior attaches. In `OnAttached`, if the grid already has its template, look up `PART_VerticalScrollbar` at that time. Do not only keep the old reference. A change of the theme while the tab is hidden can give the grid a new scroll bar. This last point is from a read of the code, and nobody ran it.
-
-  Add a headless test in `Zametek.View.ProjectPlan.Tests` with the fixture of the application (collection `Application`). Scroll the grid with `ScrollIntoView`. Then show a different tab and the tab of the grid again with `ApplicationDriver.ShowTabAsync`. Do this two times, with a different row each time. Before and after each return, read the top row from the positions of the realised `DataGridRow` controls. The driver keeps the window in a private field, and the test needs the window to find the grid.
-
-  **A second option.** Save the top row one time, in `OnDetaching`, and not on each `LayoutUpdated`. At that time, the scroll bar still has the value of the user. Find the top row from the first realised row on the screen. Do not count the rows of `ItemsSource`. This also does point 3 of the entry "Do three smaller things for the desktop application" (the sorted grid). It also removes that count at each layout pass.
-
-  The check showed the fault of that point 3 too. The grid of the activities was in the descending order of the ID, with row 233 at the top. The first return showed row 17, and the sort was gone. The sort is also gone after a change of tab with Dock 12.1.0. Thus, after a return, the grid shows the rows in the order of `ItemsSource`.
+  1. **The other behaviors of a grid.** Each change of tab also detaches and attaches `DataGridPersistLayoutBehavior`, `DataGridCommitEditBehavior` and `FadeInBehavior`. A read of the three files found no step that occurs only at the first attach and that a later attach needs. `FadeInBehavior` hides the grid at each attach and shows it at each `Loaded`. The two other behaviors add an action to a list of a singleton at each attach, and remove it at each detach. Thus, a grid that is not on show has no action in these lists:
+     - `ResetDataGridModels` resets only the grids on show, and it removes the kept layout of each grid. Its only caller, `MainViewModel.ResetLayout`, also makes a new layout. A headless measurement showed a new view of the activities tab after a reset. Nobody checked if a hidden tab also gets a new view. If it does not, its grid keeps its old columns after a reset.
+     - A change of scenario commits an open cell edit only in the grids on show (`ICommitEditHandler.CommitActions`). Nobody examined if a grid keeps an open edit when it leaves the visual tree.
+  2. **The sort of a grid.** After a change of tab, the sort of a grid is gone, and the grid shows the rows in the order of `ItemsSource`. This also occurred with Dock 12.1.0. The scroll behavior then shows the item that was at the top, but in the order with no sort.
 
 - [ ] **Say on a chart that it does not show hidden parts** *(2026-11-25, from the review of the branch)*
 
@@ -94,11 +72,10 @@ This file lists the maintainer-internal engineering intents that must version wi
 
      This is from a read of the code, and nobody ran it. Cancel a job while it writes an export, and see if a file with wrong dates stays on the disk. If one stays, delete it, or write each output only after a check of the token.
 
-- [ ] **Do three smaller things for the desktop application** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
+- [ ] **Do two smaller things for the desktop application** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   1. **The build of a chart that fails.** Five subscriptions build a chart or the output with `Subscribe(async _ => await ...)`. Each build catches its exception and shows a dialog. Thus, a plan whose chart fails shows one dialog after each compilation, and the log has no line. Write the exception to the log, and show the state in the panel.
   2. **Two instances and the settings.** Each setter of `SettingService` writes all of the settings from memory, and nothing reads the file again. Thus, the last write of two instances removes the changes of the other instance, for example a recent file. The recovery copies already allow for two instances.
-  3. **The row of a sorted grid.** The review reported that `DataGridPersistScrollBehavior` counts the rows of `ItemsSource` to find the first row on the screen. With a sort in the grid, the order is different, and a change of the tab then shows a different row. The behavior does this count at each layout pass.
 
 - [ ] **Wait for a signal, and not for a time, in the tests** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
