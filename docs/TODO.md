@@ -301,16 +301,22 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   Each project file gives the versions of its packages. Avalonia and ReactiveUI.Avalonia are in six project files each. A bump must change each file, and nothing stops two projects with two versions. No lock file exists, and thus a restore can take another transitive version on another day. `dependabot.yml` watches only `github-actions`.
 
-  Add `Directory.Packages.props` (central package management). Then decide about lock files (`RestorePackagesWithLockFile`) for the programs. Add the `nuget` ecosystem to Dependabot, with `ignore` rules for the packages that the repository holds on purpose. These are Dock (after 12.1.0.6, it needs ReactiveUI 26), SkiaSharp 4 and Svg.Skia from 5.2 (they break Linux), `Microsoft.Extensions.*` 11 and xunit v3.
+  Add `Directory.Packages.props` (central package management). Then decide about lock files (`RestorePackagesWithLockFile`) for the programs. Add the `nuget` ecosystem to Dependabot, with `ignore` rules for the packages that the repository holds on purpose:
 
-  On 2026-11-14, the packages that follow were behind, and the review knows no reason to hold them. Each line gives the version in use, and then the newest version. Do a check of each one before a bump.
+  - Dock after 12.1.0.6, because it needs ReactiveUI 26.
+  - ReactiveUI.Avalonia after 12.1.2, because each newer version needs a newer ReactiveUI. Version 12.1.6 needs ReactiveUI 26.0.1. Version 12.1.7 needs ReactiveUI 27.0.0 and Splat 22.0.1. Versions 12.1.8 and 12.1.9 need ReactiveUI 28.0.0.
+  - SkiaSharp 4 and Svg.Skia from 5.2, because they break Linux.
+  - Svg.Controls.Skia.Avalonia after 12.0.0.13, because 12.0.0.14 needs Svg.Skia 5.2.0. From 12.0.0.15, it also adds the SkiaSharp 4 native assets for Linux.
+  - Avalonia 12.2, for 0.11.0. Version 12.2.0 is from 2026-11-23, and 12.2.1 is from 2026-12-01. Dock 12.2.0, Xaml.Behaviors.Avalonia 12.2.0 and Svg.Controls.Skia.Avalonia 12.2.0 need Avalonia 12.2, and thus they go with it.
+  - `Microsoft.Extensions.*` 11 and xunit v3.
 
-  - Avalonia 12.1.3 (12.1.6) and ReactiveUI.Avalonia 12.1.2 (12.1.6).
+  On 2026-11-14, the packages that follow were behind, and the review knows no reason to hold them. Each line gives the version in use, and then the newest version that the holds above let the repository take. Do a check of each one before a bump.
+
   - Irihi.Ursa 2.2.0 (2.3.1) and Xaml.Behaviors.Avalonia 12.0.7 (12.1.5).
-  - DynamicData 9.4.33 (9.5.0) and Splat.Autofac 20.2.0 (21.0.0).
-  - MPXJ.Net 16.9.0 (16.11.0) and Ical.Net 5.2.3 (5.2.4).
-  - JsonSchema.Net 9.4.0 (9.7.0) and MessageBox.Avalonia 12.0.0 (12.1.0).
-  - Svg.Controls.Skia.Avalonia 12.0.0.13 (12.0.0.17).
+  - DynamicData 9.4.33 (9.5.0) and Splat.Autofac 20.2.0 (21.0.0, because 22 needs Splat 22).
+  - Ical.Net 5.2.3 (5.2.4) and JsonSchema.Net 9.4.0 (9.7.1).
+
+  *(2026-12-02)* For 0.11.0-rc.1, Avalonia moves to 12.1.6, MessageBox.Avalonia to 12.1.0 and MPXJ.Net to 16.11.0. These are the newest versions of their lines, and thus the list does not give them now. `Microsoft.Extensions.*` moves to 10.0.15. The list had two wrong lines: ReactiveUI.Avalonia and Svg.Controls.Skia.Avalonia have reasons to hold, and the list of holds above now gives them. ReactiveUI.Avalonia 14.7.1 is not a newer version. It is an old numbering for Avalonia 11 (it needs Avalonia 11.0.0 and ReactiveUI 19.4.1), and nuget.org marks it as deprecated.
 
   *(2026-11-23)* This list had Markdown.Avalonia.SyntaxHigh 11.0.3 (12.0.2). Nothing used that package, and 0.11.0-beta.3 removes the reference.
 

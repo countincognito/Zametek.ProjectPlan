@@ -380,7 +380,7 @@ Microsoft.IO.RecyclableMemoryStream 3.0.1
   Copyright: © Microsoft Corporation. All rights reserved.
   Project: https://github.com/Microsoft/Microsoft.IO.RecyclableMemoryStream
 
-MPXJ.Net 16.9.0
+MPXJ.Net 16.11.0
   License: LGPL-2.1-or-later
   Copyright: Jon Iles
   Project: https://www.mpxj.org/

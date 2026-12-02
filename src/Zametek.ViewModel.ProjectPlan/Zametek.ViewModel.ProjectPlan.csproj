@@ -42,7 +42,7 @@
          replaced, and the version is the one that NPOI asked for. -->
     <PackageReference Include="MathNet.Numerics.Signed" Version="5.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
-    <PackageReference Include="MPXJ.Net" Version="16.9.0" />
+    <PackageReference Include="MPXJ.Net" Version="16.11.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
 	  <PackageReference Include="ScottPlot" Version="5.1.59" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
