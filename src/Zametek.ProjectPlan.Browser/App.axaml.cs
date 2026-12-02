@@ -82,6 +82,9 @@ namespace Zametek.ProjectPlan.Browser
                 ISettingService settingService = GetRequiredService<ISettingService>();
                 IMainViewModel mainViewModel = GetRequiredService<IMainViewModel>();
 
+                // The build does not restore the dock layout: each head does it on its UI thread.
+                mainViewModel.RestoreLayout();
+
                 var mainView = new MainView
                 {
                     DataContext = mainViewModel,

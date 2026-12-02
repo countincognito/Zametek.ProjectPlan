@@ -159,10 +159,8 @@ namespace Zametek.View.ProjectPlan.Tests
             IContainer container = CompositionRoot.Container;
             IMainViewModel main = container.Resolve<IMainViewModel>();
 
-            if (((MainViewModel)main).Layout is null)
-            {
-                main.RestoreLayout();
-            }
+            // As the heads do it: the build does not restore the dock layout, and the UI thread does it.
+            main.RestoreLayout();
 
             var window = new Window
             {

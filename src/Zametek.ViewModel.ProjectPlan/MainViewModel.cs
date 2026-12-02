@@ -349,7 +349,8 @@ namespace Zametek.ViewModel.ProjectPlan
 #if DEBUG
             DebugFactoryEvents(m_DockFactory);
 #endif
-            RestoreLayout();
+            // The constructor does not restore the dock layout. The head calls RestoreLayout on the UI thread, after the
+            // build of the view models, because a floating tab of the saved layout has a window.
         }
 
         #endregion
@@ -1158,50 +1159,97 @@ namespace Zametek.ViewModel.ProjectPlan
 
         public void RestoreLayout()
         {
-            lock (m_Lock)
+            // The head calls this method on the UI thread, after the build of the view models. The start of a layout makes
+            // the window of each floating tab, and a window belongs to the UI thread. The other holders of m_Lock do not
+            // read the layout, and thus this method does not take the lock.
+
+            // Docks.
+            IRootDock? layout = null;
+            string layoutContent = m_SettingService.DockLayout;
+
+            if (!string.IsNullOrWhiteSpace(layoutContent))
             {
-                // Docks.
-                string layoutContent = m_SettingService.DockLayout;
-
-                if (!string.IsNullOrWhiteSpace(layoutContent))
+                //DockSerializer serializer = new(m_ServiceProvider);
+                try
                 {
-                    //DockSerializer serializer = new(m_ServiceProvider);
-                    try
-                    {
-                        m_Layout = m_DockSerializer.Deserialize<RootDock>(layoutContent);
-                    }
-                    catch (Exception ex)
-                    {
-                        // The persisted dock layout is corrupt or incompatible - reset to default.
-                        m_Logger.LogWarning(ex, "Could not read the saved dock layout, and so the default layout is in use");
-                        m_Layout = null;
-                    }
+                    layout = m_DockSerializer.Deserialize<RootDock>(layoutContent);
                 }
-
-                if (m_Layout is not null)
+                catch (Exception ex)
                 {
-                    // A layout persisted by an earlier app version may lack tools
-                    // that the current version adds. Discard it in that case so the
-                    // default layout is used and the new tools actually appear.
-                    IRootDock? defaultLayout = m_DockFactory.CreateLayout();
-
-                    if (defaultLayout is not null
-                        && !DockLayoutHelper.CollectToolIds(defaultLayout).IsSubsetOf(DockLayoutHelper.CollectToolIds(m_Layout)))
-                    {
-                        m_Logger.LogWarning("The saved dock layout does not have each tool of this version, and so the default layout is in use");
-                        m_Layout = defaultLayout;
-                    }
+                    // The persisted dock layout is corrupt or incompatible - reset to default.
+                    m_Logger.LogWarning(ex, "Could not read the saved dock layout, and so the default layout is in use");
+                    layout = null;
                 }
+            }
 
-                m_Layout ??= m_DockFactory.CreateLayout();
+            if (layout is not null)
+            {
+                // A layout persisted by an earlier app version may lack tools
+                // that the current version adds. Discard it in that case so the
+                // default layout is used and the new tools actually appear.
+                IRootDock? defaultLayout = m_DockFactory.CreateLayout();
 
-                if (m_Layout is not null)
+                if (defaultLayout is not null
+                    && !DockLayoutHelper.CollectToolIds(defaultLayout).IsSubsetOf(DockLayoutHelper.CollectToolIds(layout)))
                 {
-                    m_DockFactory.InitLayout(m_Layout);
+                    m_Logger.LogWarning("The saved dock layout does not have each tool of this version, and so the default layout is in use");
+                    layout = defaultLayout;
                 }
+                else if (InitSavedLayout(layout))
+                {
+                    Layout = layout;
+                    return;
+                }
+                else
+                {
+                    layout = null;
+                }
+            }
 
-                // DataGrids.
-                // DataGrids are restored automatically during initialization.
+            // The default layout. An exception from it goes to the caller: the application cannot start without a layout.
+            layout ??= m_DockFactory.CreateLayout();
+
+            if (layout is not null)
+            {
+                m_DockFactory.InitLayout(layout);
+            }
+
+            Layout = layout;
+
+            // DataGrids.
+            // DataGrids are restored automatically during initialization.
+        }
+
+        // Starts a saved layout. A saved layout that cannot start does not stop the start of the application: the windows
+        // that it showed before the exception close, and the caller uses the default layout.
+        private bool InitSavedLayout(IRootDock layout)
+        {
+            try
+            {
+                m_DockFactory.InitLayout(layout);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                m_Logger.LogWarning(ex, "Could not start the saved dock layout, and so the default layout is in use");
+                ExitWindows(layout);
+                return false;
+            }
+        }
+
+        private void ExitWindows(IRootDock layout)
+        {
+            foreach (IDockWindow window in layout.Windows?.ToList() ?? [])
+            {
+                try
+                {
+                    // The exit keeps the place and the size of the window in the layout, and then it closes the window.
+                    window.Exit();
+                }
+                catch (Exception ex)
+                {
+                    m_Logger.LogWarning(ex, "Could not close a window of the saved dock layout");
+                }
             }
         }
 

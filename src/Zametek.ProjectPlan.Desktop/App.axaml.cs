@@ -172,6 +172,9 @@ namespace Zametek.ProjectPlan.Desktop
 
                         IMainViewModel mainViewModel = GetRequiredService<IMainViewModel>();
 
+                        // On the UI thread: a floating tab of the saved layout has a window.
+                        mainViewModel.RestoreLayout();
+
                         DataContext = mainViewModel;
 
                         // The recovery copy of the open project. A run that ends well removes it: the user saved, or
