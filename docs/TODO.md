@@ -2,6 +2,37 @@
 
 This file lists the maintainer-internal engineering intents that must version with the source code. GitHub issues take the bugs and the feature requests of users. Items that stay valid after the spin-out of Zametek.Graphs.Avalonia belong in [src/Zametek.Graphs.Avalonia/TODO.md](../src/Zametek.Graphs.Avalonia/TODO.md). Put a date on each entry when you add it. Delete the entry when you complete the work.
 
+- [ ] **Let a grid keep its scroll position after more than one change of tab** *(2026-12-02, from the investigation of 2026-11-30 in the built application)*
+
+  `DataGridPersistScrollBehavior` keeps the top row of a grid when the user changes the tab, and shows that row again on the return. Since 0.11.0-alpha, only the first change of tab and return is correct. Each later return goes to the row from before the first change, and not to the row from before the last change.
+
+  A check of the built desktop application showed this in the grid of the activities and in the grid of the resource settings. In the grid of the resource metrics, the log of the check showed the cause, but nobody scrolled that grid. Nobody checked the other five grids that use the behavior: graph settings, holidays, work streams, progress tracking and simulation metrics.
+
+  **The cause.** The package bump 944c379e (2026-09-27) changed Dock from 12.1.0 to 12.1.0.6. Since then, Dock keeps the view of a tab when the tab is hidden. Before, Dock made a new view at each return. Xaml.Behaviors detaches the behaviors of the grid when the tab is hidden. With a kept view, it attaches them again to the same grid on the return.
+
+  `OnDetaching` of `DataGridPersistScrollBehavior` sets `m_VerticalScrollBar` to null. The template of the kept grid is already applied, and thus `TemplateApplied` does not occur a second time. Thus, `OnTemplateApplied` does not find the scroll bar again, and `SaveScrollPosition` returns at its null check on each `LayoutUpdated`. `OnLoaded` still restores the kept row, which is the row from before the first change. Without that restore, a return shows the top, because the grid sets its scroll bar to 0 when it leaves the screen.
+
+  Each release from v0.11.0-alpha to v0.11.0-beta.3 has Dock 12.1.0.6 and the same file of the behavior, and thus the fault. The file of the behavior is the same as in v0.10.1.
+
+  **The evidence.** A Debug build with temporary log lines in the behavior gave these results. Each run scrolled `ActivitiesGrid`, changed the tab and came back, two times:
+
+  - v0.10.1 and ceb80d16 (the parent of 944c379e): a new grid at each return, and the correct row at the second return.
+  - 944c379e and e64c0ec8: the same grid at each return, and the row from before the first change at the second return.
+  - 944c379e with the four Dock packages at 12.1.0 (the other packages as in 944c379e): a new grid at each return, and the correct row.
+  - e64c0ec8 with Xaml.Behaviors at 12.0.5: the same fault. Thus, the bump of Xaml.Behaviors in 944c379e is not the cause.
+
+  A temporary headless test in `Zametek.View.ProjectPlan.Tests` did two such round trips on e64c0ec8, with `sample_v0_6_1.zpp`. The first return kept row 11. The second return showed row 11 and not row 26, and the test failed.
+
+  Nobody found which patch of Dock from 12.1.0.1 to 12.1.0.6 made the change. Nobody floated or re-docked a tab with a scrolled grid. Nobody ran the Release build or the MSIX build. Each change of tab now also detaches and attaches `DataGridPersistLayoutBehavior`, `DataGridCommitEditBehavior` and `FadeInBehavior` again. Nobody examined if they assume one attach for each grid.
+
+  **The fix.** Find the scroll bar again when the behavior attaches. In `OnAttached`, if the grid already has its template, look up `PART_VerticalScrollbar` at that time. Do not only keep the old reference. A change of the theme while the tab is hidden can give the grid a new scroll bar. This last point is from a read of the code, and nobody ran it.
+
+  Add a headless test in `Zametek.View.ProjectPlan.Tests` with the fixture of the application (collection `Application`). Scroll the grid with `ScrollIntoView`. Then show a different tab and the tab of the grid again with `ApplicationDriver.ShowTabAsync`. Do this two times, with a different row each time. Before and after each return, read the top row from the positions of the realised `DataGridRow` controls. The driver keeps the window in a private field, and the test needs the window to find the grid.
+
+  **A second option.** Save the top row one time, in `OnDetaching`, and not on each `LayoutUpdated`. At that time, the scroll bar still has the value of the user. Find the top row from the first realised row on the screen. Do not count the rows of `ItemsSource`. This also does point 3 of the entry "Do three smaller things for the desktop application" (the sorted grid). It also removes that count at each layout pass.
+
+  The check showed the fault of that point 3 too. The grid of the activities was in the descending order of the ID, with row 233 at the top. The first return showed row 17, and the sort was gone. The sort is also gone after a change of tab with Dock 12.1.0. Thus, after a return, the grid shows the rows in the order of `ItemsSource`.
+
 - [ ] **Say on a chart that it does not show hidden parts** *(2026-11-25, from the review of the branch)*
 
   Since 0.11.0-beta.3, a plan can hide an activity, a resource or a work stream from the Gantt chart and the resource chart (`IsHiddenFromCharts`). A chart that does not show a part does not say so. Thus, the resource chart can then give a smaller headcount than the metrics, and an exported or copied image does not tell its reader. The user decided to add a note "filtered" after 0.11.0-beta.3.
