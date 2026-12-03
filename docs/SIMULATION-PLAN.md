@@ -265,7 +265,7 @@ The maintainer made these decisions on 2026-10-15, after the results above.
 
 1. **The default beta.** The default is the beta of the reference tool. It matches the "Expected" and "Standard deviation" columns of the grid, and it reproduces the reference tool. The core also offers the modified PERT beta (shape value 4), which has its mode at ML.
 2. **The attribution of a tie.** The weight of an iteration with more than one critical path is split equally among the tied paths. The path shares add to 100 %, and the criticality index of an activity stays correct.
-3. **The resource mode.** There is one mode. Each iteration schedules the resources again. The plan does not add a mode that keeps the resource order. A large plan therefore takes minutes or more. The panel shows progress and the time that remains, from the iterations that are done, and it has a Cancel button. The server limits the number of iterations or the time of a simulation.
+3. **The resource mode.** There is one mode. Each iteration schedules the resources again. The plan does not add a mode that keeps the resource order. A large plan therefore takes minutes or more. The panel shows progress and the time that remains, from the iterations that are done, and it has a Cancel button. The server limits the number of iterations or the time of a simulation. *(2026-12-02)* The maintainer decided to add a second mode that keeps the resource order of the compiled plan ([TODO](TODO.md) entry T001).
 4. **A flat kernel.** Phase 2 does not build it. Phase 2 uses the lean path, which the tests hold to the compile. The team can build the kernel later if the speed is a problem.
 
 The proposal for the number of iterations is 5,000 by default. The expected time for the sample plan is a few seconds. A limit of 1,000,000 stays, and phase 3 can change the default.
@@ -618,7 +618,7 @@ Inside the list, 80 to 85 % of the time is the incremental update of the critica
 | A flat kernel for the list and the scheduler, on arrays and without copies of the graph | 2 to 4 weeks for each language | Not measured | None, if the tests show that it gives the same schedules. |
 | An approximate priority list | A few days | Up to the ceiling above | A loss that nobody can predict. The team does not recommend it. |
 
-The first possibility is the cheapest and the largest. The maintainer declined it for now, and it stays possible later. It changes only the panel and the call to the library, because each iteration is then a critical-path calculation with extra dependencies.
+The first possibility is the cheapest and the largest. The maintainer declined it for now, and it stays possible later. It changes only the panel and the call to the library, because each iteration is then a critical-path calculation with extra dependencies. *(2026-12-02)* The maintainer decided to add this mode, after the faster incremental update. Its label and the documents give its assumption: each resource keeps the order of work of the compiled plan. [TODO](TODO.md) entry T001 has the decision.
 
 The approximations of phase 0 show why the last possibility is not safe. The frozen list is the exact list for the most likely durations, used in every iteration. It gave a different finish in about 30 % of the iterations of the sample plan and of a plan of 100 activities. It was exact for a plan of 250 activities.
 

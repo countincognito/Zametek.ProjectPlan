@@ -27,6 +27,7 @@ The other documentation is in the [`docs`](docs) folder:
 - [Architecture](docs/ARCHITECTURE.md): This document explains the internal parts of the application. It shows how a change moves along the compilation pipeline. It also explains how the application stops and replays bulk updates (when plans are loaded, imported and reset). It also explains the rules for thread management to prevent deadlocks.
 - [Simulation plan](docs/SIMULATION-PLAN.md): This document is the plan to add PERT estimates and a Monte Carlo schedule simulation. It records the decisions, the phases and the results of the measurements.
 - [TODO](docs/TODO.md): This document is the list of the technical work that the maintainers will do. The file is in the repository, and thus it changes with the code.
+- [Roadmap](docs/ROADMAP.md): This document gives the order of the work in stages, one release or a small number of releases for each stage. Each line names an entry of a TODO list by its number, and links to it.
 - [Glossary](docs/GLOSSARY.md): This document explains the terms of the project and the rules for the language of the documentation.
 
 ## Attributions

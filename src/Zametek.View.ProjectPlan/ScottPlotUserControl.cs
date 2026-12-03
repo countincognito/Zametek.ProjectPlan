@@ -177,7 +177,6 @@ namespace Zametek.View.ProjectPlan
                     && !m_IsDragging)
                 {
                     m_IsDragging = true;
-                    // TODO: Call DragDrop.DoDragDropAsync here if starting a formal DND operation
                 }
             }
         }
