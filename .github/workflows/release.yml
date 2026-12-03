@@ -33,6 +33,10 @@ jobs:
             exit 1
           fi
 
+  # The build jobs keep no Maven downloads between the runs. This is a decision of the maintainer of 2026-12-03: a
+  # release gets each file itself. In each build, IKVM.Maven.Sdk of MPXJ.Net gets MPXJ and its Java libraries from Maven
+  # Central. When Maven Central answers 429 (Too Many Requests), run the job again. Only ci.yml keeps these files
+  # between the runs.
   build-windows:
     name: Build Windows (${{ matrix.arch }})
     runs-on: windows-2025

@@ -79,6 +79,19 @@ jobs:
       - name: Install WebAssembly workload
         run: dotnet workload install wasm-tools
 
+      # IKVM.Maven.Sdk, which MPXJ.Net brings, gets MPXJ and its Java libraries from Maven Central in each build, and
+      # keeps them in ~/.m2/repository. On 2026-12-02 the run for f08311c0 failed, because Maven Central answered 429
+      # (Too Many Requests). This step keeps the folder between the runs, and comes before the first step that can get
+      # the files. The key changes with the project file that has the version of MPXJ.Net, and each change of that file
+      # fills the cache one more time. With no restore keys, a new key starts with an empty folder, without the files of
+      # an earlier MPXJ. The action saves the cache at the end of a job that passes, and only for a key that has no
+      # cache.
+      - name: Keep the Maven downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('src/Zametek.ViewModel.ProjectPlan/Zametek.ViewModel.ProjectPlan.csproj') }}
+
       - name: Restore dependencies
         run: dotnet restore
         env:

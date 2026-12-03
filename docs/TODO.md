@@ -464,14 +464,6 @@ The next free number is T099.
 
   **A count to an earlier day** *(2026-11-23, from the review of `src`, `test` and `pkg`)*. `AddNonWorkingDays` first searches `days + 30` days from its start date. For a negative number of days, that range is after the start date and not before it. In the loop, the method makes the known span longer only when the day is at or after `NonWorkingDaysFinish`. Thus, a count to a day before the known span takes each day there as a working day. The review reported that the callers give -1 only, and that they stay at or after the project start today. Search the days before `NonWorkingDaysStart` too.
 
-- [ ] <a id="t097"></a>**T097. Keep the Maven downloads of the build between the runs of CI** *(2026-12-03, from a run of CI that failed)*
-
-  MPXJ.Net brings IKVM.Maven.Sdk 1.12.1. In each build, its task `MavenReferenceItemResolve` gets MPXJ and the Java libraries that MPXJ needs from Maven Central (`repo1.maven.org`), and it keeps them in `~/.m2/repository`. `ci.yml` and `release.yml` keep nothing between two runs. Thus, each run gets these files again.
-
-  On 2026-12-02, the run of CI for f08311c0 failed in the step "Build". Maven Central answered 429 (Too Many Requests) for the files of MPXJ 16.11.0. The run for da14e757, four hours earlier, also used MPXJ 16.11.0, and it passed. In the run that failed, each of the two steps of `dotnet format` took about 16 minutes, and not 1 to 5 minutes. They probably waited for the same files, but nobody read their logs.
-
-  A proposal: keep `~/.m2/repository` with `actions/cache`, pinned to a commit as the other actions are. Use the version of MPXJ.Net as the key. Then a run reads the files from the cache and sends no request to Maven Central. The six publish jobs of `release.yml` have the same risk. A cache there ships Java libraries that an earlier run got, and the maintainer decides if a release can do this. The work is small.
-
 - [ ] <a id="t044"></a>**T044. Build with the .NET 11 SDK** *(2026-11-13, found when CI failed)*
 
   `global.json` keeps the build on .NET 10, with the newest .NET 10 SDK of the computer. On 2026-11-13, CI failed in the build of `Zametek.ViewModel.ProjectPlan`. The task `MavenReferenceItemResolve` of IKVM.Maven.Sdk 1.12.1 failed with `MSB4217` ("Task host node exited prematurely") and `MSB4027` (a disposed `MetadataLoadContext`). IKVM.Maven.Sdk runs its tasks in a task host (`TaskHostFactory`).

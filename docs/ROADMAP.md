@@ -79,7 +79,6 @@ This work changes nothing that a user sees. It goes with the stage that is open.
 - [T054](TODO.md#t054) Make a compiler warning stop the build. *Do this first: it protects each later stage.*
 - [T053](TODO.md#t053) Keep the versions of the packages in one file, and let Dependabot watch NuGet. *Do this before stage 3: the upgrade of the platform changes many versions.*
 - [T052](TODO.md#t052) Build and test on Windows in CI, and collect the coverage. *Do this before stage 3.*
-- [T097](TODO.md#t097) Keep the Maven downloads of the build between the runs of CI. *A proposal. A run of CI failed on 2026-12-02 because Maven Central refused a download of MPXJ.*
 - [T074](TODO.md#t074) Let the release workflow check CI, and decide on provenance and signatures. *The check of CI for the commit of the tag is in stage 1. A signature costs money, and the maintainer decides.*
 - [T020](TODO.md#t020) Build the packages as a step of each release. *A step of each release that has an MSI or an MSIX. The MSI in the release workflow is a possible change.*
 - [T072](TODO.md#t072) Keep the notices of the other parties current. *The maintainer decided to keep the single file (the LGPL of MPXJ).*
