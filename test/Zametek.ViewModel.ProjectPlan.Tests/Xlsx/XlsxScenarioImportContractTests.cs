@@ -11,7 +11,8 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
 {
     /// <summary>
     /// What a workbook means to the importer, cell by cell. A cell is read as what it is: a number is a number in every culture,
-    /// a date is a date, a truth value is a truth value, and a formula is its result. A cell of text can hold a value too, and
+    /// a date is a date, a truth value is a truth value, and a formula is the result that the file keeps of it (the importer
+    /// does not calculate formulas). A cell of text can hold a value too, and
     /// is read in the culture of the person who imports, as strictly as can be. These tests make workbooks of the kinds that
     /// Excel holds, by their XML alone, and say what the importer makes of each: the value, or the problem that cancels the
     /// import (the problems and where they are: see <see cref="XlsxScenarioImportIssueTests"/>).
@@ -42,6 +43,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
                 @"error" => ErrorOf(value),
                 @"formula-number" => FormulaNumber(value.Split('=')[0], double.Parse(value.Split('=')[1], CultureInfo.InvariantCulture)),
                 @"formula-text" => FormulaText(value.Split('=')[0], value.Split('=')[1]),
+                @"formula-error" => FormulaError(value.Split('=')[0], value.Split('=')[1]),
                 @"formula-only" => FormulaOnly(value),
                 @"date-serial" => DateSerialOf(double.Parse(value, CultureInfo.InvariantCulture)),
                 @"time" => TimeOf(double.Parse(value, CultureInfo.InvariantCulture)),
@@ -115,7 +117,6 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         [InlineData(@"shared", @" 5 ", 5)]            // The spaces around a number are allowed.
         [InlineData(@"inline", @"5", 5)]
         [InlineData(@"formula-number", @"2+3=5", 5)]  // A formula is its result, the one that the file keeps.
-        [InlineData(@"formula-only", @"2+3", 5)]      // A formula that the file keeps no result of is worked out.
         [InlineData(@"blank", @"", 0)]                // A cell with no value gives the default of the column.
         [InlineData(@"missing", @"", 0)]
         public void Import_Given_ACellInAColumnOfWholeNumbers_Then_ItIsTheWholeNumberThatItHolds(string kind, string value, int expected)
@@ -135,8 +136,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         [InlineData(@"bool", @"true", @"TRUE", ImportIssueCodes.NotAWholeNumber)]
         [InlineData(@"date", @"2026-10-17", @"2026-10-17", ImportIssueCodes.NotAWholeNumber)]
         [InlineData(@"error", @"#N/A", @"#N/A", ImportIssueCodes.ExcelError)]
-        [InlineData(@"formula-only", @"SUM(", @"#VALUE!", ImportIssueCodes.ExcelError)]   // A formula that cannot be worked out is an error of Excel.
-        [InlineData(@"formula-only", @"1/0", @"#DIV/0!", ImportIssueCodes.ExcelError)]
+        [InlineData(@"formula-error", @"1/0=#DIV/0!", @"#DIV/0!", ImportIssueCodes.ExcelError)]   // The kept result of a formula can be an error of Excel.
         public void Import_Given_ACellInAColumnOfWholeNumbersThatHoldsSomethingElse_Then_TheImportIsCancelledAtThatCell(string kind, string value, string shown, string code)
         {
             ImportIssue issue = ActivityIssue(nameof(ActivityModel.Duration), Cell(kind, value));
@@ -490,6 +490,257 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
 
         #endregion
 
+        #region Formulas
+
+        // A workbook with the titles Id and Duration, and the cells B2 and B3 of two activities, in the ways that a file can
+        // hold a formula.
+        private static byte[] FormulaWorkbook(string kind)
+        {
+            (XlsxCellSpec b2, XlsxCellSpec? b3) = kind switch
+            {
+                // A formula of text with no value. The library gives the cell an empty text, but the file keeps no result.
+                @"text-without-value" => (Raw(@"<f>""a""&amp;""b""</f>", @" t=""str"""), NumberOf(4.0)),
+
+                // A formula with an empty value and no type. The library reads the value as blank, and a formula never gives
+                // a blank value.
+                @"empty-value" => (Raw(@"<f>2+3</f><v/>"), NumberOf(4.0)),
+
+                // A formula that B2 shares with B3. The element f of B3 has no formula of its own.
+                @"shared" => (Raw(@"<f t=""shared"" ref=""B2:B3"" si=""0"">A2*2</f><v>2</v>"), Raw(@"<f t=""shared"" si=""0""/><v>4</v>")),
+                @"shared-without-value" => (Raw(@"<f t=""shared"" ref=""B2:B3"" si=""0"">A2*2</f><v>2</v>"), Raw(@"<f t=""shared"" si=""0""/>")),
+
+                // A formula of an array over B2:B3. B2 has the formula, and B3 has only its part of the result.
+                @"array" => (Raw(@"<f t=""array"" ref=""B2:B3"">A2:A3*2</f><v>2</v>"), Raw(@"<v>4</v>")),
+                @"array-without-value" => (Raw(@"<f t=""array"" ref=""B2:B3"">A2:A3*2</f>"), Raw(@"<v>4</v>")),
+
+                // B2 keeps its part of the result, and B3 keeps none: the element of B3 is empty, or the row has no element
+                // for B3. The library gives B3 the formula of B2 and a blank value.
+                @"array-part-without-value" => (Raw(@"<f t=""array"" ref=""B2:B3"">A2:A3*2</f><v>2</v>"), Raw(string.Empty)),
+                @"array-part-missing" => (Raw(@"<f t=""array"" ref=""B2:B3"">A2:A3*2</f><v>2</v>"), null),
+                _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+            };
+
+            return new XlsxPackageBuilder()
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", b2))
+                    .Row(3, [("A", NumberOf(2.0)), .. b3 is null ? [] : new[] { ("B", b3) }]))
+                .Build();
+        }
+
+        // The problem of a formula with no kept result, at this place.
+        private static void ShouldBeAFormulaWithoutResult(ImportIssue issue, string sheet, string cell, string? columnTitle)
+        {
+            issue.ShouldSatisfyAllConditions(
+                x => x.Code.ShouldBe(ImportIssueCodes.FormulaWithoutResult),
+                x => (x.Sheet, x.Cell, x.ColumnTitle).ShouldBe((sheet, cell, columnTitle)),
+                x => x.Value.ShouldBeNull(),
+                x => x.Message.ShouldBe(Resource.ProjectPlan.Messages.Message_ImportFormulaWithoutResult));
+        }
+
+        // The importer reads the result that the file keeps, and not the result that the formula gives now.
+        [Fact]
+        public void Import_Given_AFormulaWhoseKeptResultIsNotWhatItGivesNow_Then_ItIsTheKeptResult()
+        {
+            ImportActivity(nameof(ActivityModel.Duration), FormulaNumber(@"2+3", 6.0)).ShouldNotBeNull().Duration.ShouldBe(6);
+        }
+
+        // The importer does not calculate formulas. A cell that it reads and that holds a formula with no kept result stops the
+        // import with one problem at that cell, whatever the formula is and whatever the column needs.
+        [Theory]
+        [InlineData(nameof(ActivityModel.Duration), @"2+3")]
+        [InlineData(nameof(ActivityModel.Duration), @"SUM(")]      // A formula that cannot be calculated.
+        [InlineData(nameof(ActivityModel.Duration), @"1/0")]       // A formula that gives an error of Excel.
+        [InlineData(nameof(ActivityModel.Duration), @"B2+1")]      // A formula that refers to its own cell.
+        [InlineData(nameof(ActivityModel.Name), @"""a""&""b""")]
+        [InlineData(nameof(ActivityModel.HasNoCost), @"TRUE")]
+        [InlineData(nameof(ActivityModel.Notes), @"""""")]          // A formula that gives empty text.
+        public void Import_Given_AFormulaWithNoKeptResult_Then_TheImportIsCancelledAtThatCell(string column, string formula)
+        {
+            ShouldBeAFormulaWithoutResult(ActivityIssue(column, FormulaOnly(formula)), s_Activities, @"B2", column);
+        }
+
+        [Theory]
+        [InlineData(@"text-without-value", @"B2")]
+        [InlineData(@"empty-value", @"B2")]
+        [InlineData(@"shared-without-value", @"B3")]
+        [InlineData(@"array-without-value", @"B2")]
+        [InlineData(@"array-part-without-value", @"B3")]
+        [InlineData(@"array-part-missing", @"B3")]
+        public void Import_Given_AFormulaWithNoKeptResultInAnotherForm_Then_TheImportIsCancelledAtThatCell(string kind, string cell)
+        {
+            ScenarioImportException failure = ImportFailure(FormulaWorkbook(kind));
+
+            failure.TotalCount.ShouldBe(1);
+            ShouldBeAFormulaWithoutResult(failure.Issues.Single(), s_Activities, cell, nameof(ActivityModel.Duration));
+        }
+
+        [Theory]
+        [InlineData(@"shared")]
+        [InlineData(@"array")]
+        public void Import_Given_AFormulaOfSeveralCellsThatKeepTheirResults_Then_EachCellIsItsResult(string kind)
+        {
+            Import(FormulaWorkbook(kind)).DependentActivities.Select(x => (x.Activity.Id, x.Activity.Duration)).OrderBy(x => x.Id).ShouldBe([(1, 2), (2, 4)]);
+        }
+
+        // A formula whose kept result is empty text is a blank cell, as a cell of empty text is.
+        [Theory]
+        [InlineData(@"<f>IF(A2=1,"""",A2)</f><v></v>", @" t=""str""")]
+        [InlineData(@"<f>IF(A2=1,"""",A2)</f><v/>", @" t=""str""")]
+        public void Import_Given_AFormulaWhoseKeptResultIsEmptyText_Then_TheCellIsBlank(string content, string attributes)
+        {
+            ImportActivity(nameof(ActivityModel.Duration), Raw(content, attributes)).ShouldNotBeNull().Duration.ShouldBe(0);
+        }
+
+        // A workbook can ask the program that opens it to calculate all of its formulas. The importer does not, and reads the
+        // results that the file keeps.
+        [Theory]
+        [InlineData(@"fullCalcOnLoad")]
+        [InlineData(@"forceFullCalc")]
+        [InlineData(@"calcChain")]
+        public void Import_Given_AWorkbookThatAsksForACalculation_Then_TheKeptResultsAreRead(string kind)
+        {
+            XlsxPackageBuilder builder = new XlsxPackageBuilder()
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", FormulaNumber(@"2+3", 6.0))));
+
+            builder = kind switch
+            {
+                @"fullCalcOnLoad" => builder.CalculationProperties(@"calcId=""191029"" fullCalcOnLoad=""1"""),
+                @"forceFullCalc" => builder.CalculationProperties(@"calcId=""191029"" forceFullCalc=""1"""),
+                @"calcChain" => builder.CalculationProperties(@"calcId=""191029""").CalculationChain(@"B2"),
+                _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+            };
+
+            Import(builder.Build()).DependentActivities.Single().Activity.Duration.ShouldBe(6);
+        }
+
+        // The importer reads the row of titles too. A title that is a formula is the result that the file keeps of it.
+        [Fact]
+        public void Import_Given_ATitleThatIsAFormulaWithAKeptResult_Then_ItIsTheTitle()
+        {
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", FormulaText(@"""Dura""&""tion""", nameof(ActivityModel.Duration))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", NumberOf(5.0))))
+                .Build();
+
+            Import(workbook).DependentActivities.Single().Activity.Duration.ShouldBe(5);
+        }
+
+        // A cell of the row of titles is in no column with a title, and its problem has no title.
+        [Fact]
+        public void Import_Given_ATitleThatIsAFormulaWithNoKeptResult_Then_TheImportIsCancelledAtThatCell()
+        {
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", FormulaOnly(@"""Dura""&""tion""")))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", NumberOf(5.0))))
+                .Build();
+
+            ScenarioImportException failure = ImportFailure(workbook);
+
+            failure.TotalCount.ShouldBe(1);
+            ImportIssue issue = failure.Issues.Single();
+            ShouldBeAFormulaWithoutResult(issue, s_Activities, @"B1", null);
+            (issue.Row, issue.Column).ShouldBe((1, 2));
+        }
+
+        // A row that holds only a formula with no kept result holds something, and the importer reads it.
+        [Fact]
+        public void Import_Given_ARowThatHoldsOnlyAFormulaWithNoKeptResult_Then_TheImportIsCancelledAtThatCell()
+        {
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", NumberOf(5.0)))
+                    .Row(3, ("B", FormulaOnly(@"B2*2"))))
+                .Build();
+
+            ScenarioImportException failure = ImportFailure(workbook);
+
+            failure.TotalCount.ShouldBe(1);
+            ShouldBeAFormulaWithoutResult(failure.Issues.Single(), s_Activities, @"B3", nameof(ActivityModel.Duration));
+        }
+
+        // The importer reads each column that has a title, also one with a title that the importer does not know. Thus, a formula
+        // with no kept result in such a column stops the import too.
+        [Fact]
+        public void Import_Given_AFormulaWithNoKeptResultUnderATitleThatTheImporterDoesNotKnow_Then_TheImportIsCancelledAtThatCell()
+        {
+            ShouldBeAFormulaWithoutResult(ActivityIssue(@"My own notes", FormulaOnly(@"2+3")), s_Activities, @"B2", @"My own notes");
+        }
+
+        // A cell that the importer does not read is not looked at: a formula with no kept result after the last title, or in a
+        // column after a blank title, is left alone.
+        [Fact]
+        public void Import_Given_AFormulaWithNoKeptResultInACellThatTheImporterDoesNotRead_Then_ItIsLeftAlone()
+        {
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Name))), ("D", FormulaOnly(@"""Notes""")))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", TextOf(@"one")), ("C", FormulaOnly(@"1/0")), ("D", FormulaOnly(@"2+3"))))
+                .Build();
+
+            Import(workbook).DependentActivities.Single().Activity.Name.ShouldBe(@"one");
+        }
+
+        // A sheet that the importer does not read is not looked at, and nothing calculates its formulas: a calculation of the
+        // workbook would stop at the formula that refers to its own cell.
+        [Fact]
+        public void Import_Given_AFormulaWithNoKeptResultOnASheetThatTheImporterDoesNotRead_Then_ItIsLeftAlone()
+        {
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(@"Another sheet", s => s.Row(1, ("A", FormulaOnly(@"A1+1"))))
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", FormulaNumber(@"2+3", 6.0))))
+                .Build();
+
+            Import(workbook).DependentActivities.Single().Activity.Duration.ShouldBe(6);
+        }
+
+        // The first formula with no kept result stops the import. The problem of that cell is the one problem of the import: no
+        // calculation starts (it would stop at the formula that refers to its own cell on the other sheet), and the reader does
+        // not go on to the next cell.
+        [Fact]
+        public void Import_Given_TwoFormulasWithNoKeptResult_Then_OnlyTheFirstIsAProblem()
+        {
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(@"Another sheet", s => s.Row(1, ("A", FormulaOnly(@"A1+1"))))
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))), ("C", TitleOf(nameof(ActivityModel.Name))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", FormulaOnly(@"2+3")), ("C", FormulaOnly(@"""one""")))
+                    .Row(3, ("A", NumberOf(2.0)), ("B", FormulaOnly(@"3+4"))))
+                .Build();
+
+            ScenarioImportException failure = ImportFailure(workbook);
+
+            failure.TotalCount.ShouldBe(1);
+            ShouldBeAFormulaWithoutResult(failure.Issues.Single(), s_Activities, @"B2", nameof(ActivityModel.Duration));
+        }
+
+        // The problems that the import found before the formula stay, and nothing is imported.
+        [Fact]
+        public void Import_Given_AProblemOnAnEarlierSheetAndAFormulaWithNoKeptResult_Then_BothAreProblems()
+        {
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(s_General, s => s.Table([nameof(ProjectScenarioImportModel.ProjectStart)], [@"not a date"]))
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", FormulaOnly(@"2+3"))))
+                .Build();
+
+            ScenarioImportException failure = ImportFailure(workbook);
+
+            failure.Issues.Select(x => (x.Code, x.Sheet, x.Cell)).ShouldBe(
+                [(ImportIssueCodes.FormulaWithoutResult, s_Activities, @"B2"), (ImportIssueCodes.NotADate, s_General, @"A2")],
+                ignoreOrder: true);
+        }
+
+        #endregion
+
         #region The shape of a sheet
 
         [Fact]
@@ -537,7 +788,8 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         }
 
         // A workbook that has more than the importer reads is a workbook that can be imported: a column that the importer does not
-        // know is left alone, whatever it holds, and so is a title that two columns have.
+        // know is left alone, whatever value it holds, and so is a title that two columns have. (A formula with no kept result
+        // is not a value: see Import_Given_AFormulaWithNoKeptResultUnderATitleThatTheImporterDoesNotKnow_Then_TheImportIsCancelledAtThatCell.)
         [Fact]
         public void Import_Given_ATitleThatIsNotOneOfTheImporters_Then_ItsColumnIsLeftAlone()
         {

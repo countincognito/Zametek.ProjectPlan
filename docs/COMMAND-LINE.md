@@ -92,7 +92,9 @@ The import reads a workbook up to three limits. They stop a small file that says
 - A sheet has more than 10000 rows that hold a value.
 - The workbook has more than 10 million cells to read. The import reads the titles, and each row up to its last value.
 
-A formula is its result, and a date cell is its date. A number that you type as text is read as the culture of the computer writes numbers, and without a thousands separator: in a culture where a comma is the decimal mark, `1,5` is 1.5 and `1.5` is a problem.
+A date cell is its date. A number that you type as text is read as the culture of the computer writes numbers, and without a thousands separator: in a culture where a comma is the decimal mark, `1,5` is 1.5 and `1.5` is a problem.
+
+A formula is the result that the file keeps of it, and `zpp` does not calculate formulas. A program that is not Excel can write a formula with no kept result. A cell that `zpp` reads and that holds such a formula is one problem, and the import stops at once. To correct this, open the workbook in Excel and save it, or replace the formulas with their values.
 
 A cell of a workbook holds 32,767 characters. An Excel export cuts a longer text, for example a long note, and ends it with an ellipsis (`…`). An import of that workbook then gives the shorter text.
 

@@ -2081,6 +2081,7 @@ components:
                 - workbookTooLarge
                 - tooManyRows
                 - tooManyCells
+                - formulaWithoutResult
                 - noKnownSheet
                 - missingHeader
                 - missingColumn

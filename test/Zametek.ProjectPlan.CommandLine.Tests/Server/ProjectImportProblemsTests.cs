@@ -211,5 +211,30 @@ namespace Zametek.ProjectPlan.CommandLine.Tests
             ]);
             problem.Console.ShouldNotBeNull().ExitCode.ShouldBe((int)ExitCode.Failure);
         }
+
+        // A formula with no kept result: one error at its cell, and the import stops at once. The import does not calculate
+        // formulas, and thus the second formula is not a problem.
+        [Fact]
+        public async Task Compile_Given_AWorkbookWithFormulasThatHaveNoKeptResult_Then_UnprocessableWithOneErrorAtTheFirst()
+        {
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(s_Activities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))))
+                    .Row(2, ("A", NumberOf(1)), ("B", FormulaOnly(@"2+3")))
+                    .Row(3, ("A", NumberOf(2)), ("B", FormulaOnly(@"3+4"))))
+                .Build();
+
+            (HttpResponseMessage response, ProblemResponse problem) = await CompileAsync(workbook);
+            using HttpResponseMessage _ = response;
+
+            response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+            problem.Type.ShouldBe(ProblemHelper.GetType(ProblemKind.ProjectNotReadable));
+            problem.Detail.ShouldBe(ImportIssueText.BuildHeader(1));
+            problem.Errors.ShouldNotBeNull().Select(x => (x.Pointer, x.Code, x.Detail)).ShouldBe(
+            [
+                (@"#/import", ImportIssueCodes.FormulaWithoutResult, @"Activities!B2 (Duration): The cell holds a formula with no result in the file, and the import does not calculate formulas. Open the workbook in Excel and save it, or replace the formulas with their values."),
+            ]);
+            problem.Console.ShouldNotBeNull().ExitCode.ShouldBe((int)ExitCode.Failure);
+        }
     }
 }

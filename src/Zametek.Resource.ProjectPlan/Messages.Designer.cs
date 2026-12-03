@@ -502,6 +502,15 @@ namespace Zametek.Resource.ProjectPlan {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The cell holds a formula with no result in the file, and the import does not calculate formulas. Open the workbook in Excel and save it, or replace the formulas with their values..
+        /// </summary>
+        public static string Message_ImportFormulaWithoutResult {
+            get {
+                return ResourceManager.GetString("Message_ImportFormulaWithoutResult", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to "{0}" is not a holiday rule that the calendar takes. A rule must repeat each day or less often (FREQ=DAILY, WEEKLY, MONTHLY or YEARLY), with no BYHOUR, BYMINUTE or BYSECOND..
         /// </summary>
         public static string Message_ImportHolidayRuleNotAllowed {

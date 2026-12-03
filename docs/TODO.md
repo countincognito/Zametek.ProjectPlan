@@ -235,22 +235,6 @@ The next free number is T099.
   2. **`build-msix.ps1`.** With `-Sign`, the script does not make sure that the bundle has a signature.
   3. **The dependencies of Spectral.** The step for Spectral in `ci.yml` pins the tool, but `npx` gets the newest dependencies of the tool at each run.
 
-- [ ] <a id="t070"></a>**T070. Refuse a workbook that has a formula with no kept result** *(2026-11-20, from the review of 0.11.0-beta.2)*
-
-  `XlsxWorkbookReader.Convert` reads `cell.Value`. For a formula that has no kept result in the file, ClosedXML 0.105.1 then calculates the formula. It also calculates each other formula of the workbook that has no kept result, on each sheet. One formula in a cell under a title starts this work. The other formulas can be in a sheet that the import does not read.
-
-  The three bounds of the reader (the size of the parts, the rows and the cells) do not see this work. All of it is in one read of a cell. Thus, the stop between two rows and the time limit of a job do not end it. The import of the desktop application reads a workbook in the same way.
-
-  A run with the Release build of `zpp` measured this. The workbook was `docs/assets/sample.xlsx` with a formula in `General!A2`, and with a new sheet of formulas `SUM(C1:CV20000*1)`. The file had 94 KB. The import took 1.4 s with no formula in the new sheet, 3.6 s with 20 formulas and 7.0 s with 60. That is about 0.1 s for each formula. With no formula in `General!A2`, the 20 formulas added no time.
-
-  Each of these imports ended with one problem, because the formula in `General!A2` gives a number and not a date. Nobody ran a formula over a full sheet, which has about 50 times the cells, or a workbook with thousands of formulas.
-
-  Read only the kept result (`CachedValue`), and report a formula that has none as a problem of its cell. `XlsxScenarioImportContractTests` says today that the import calculates such a formula. Thus, this changes the contract of the import, and the maintainer decides. A second choice is to refuse a workbook that has a formula with no kept result.
-
-  *(2026-12-02)* The maintainer decided on the second choice: the import refuses a workbook that has a formula with no kept result. This is for 0.11.0-rc.1. Nobody started it.
-
-  *(2026-12-03)* The maintainer confirmed how the import refuses such a workbook. The import never calculates a formula, and it reads a formula with a kept result as its value, as today. The first formula with no kept result that the import reads stops the import with one problem. The problem names the cell and gives the cure: open the workbook in Excel and save it, or replace the formulas with values. The import then imports nothing. It does not examine the sheets and the cells that it does not read, and it does not scan all of the sheets.
-
 - [ ] <a id="t069"></a>**T069. Do not let a slow download hold a place of a job** *(2026-11-20, from the review of 0.11.0-beta.2)*
 
   `ProjectEndpoints.CompileAsync` and `ListScenariosAsync` write the answer inside the endpoint (`answer.Result.ExecuteAsync`). The limiter of the jobs frees the place of a job only after the endpoint returns. Thus, a client that reads a large answer slowly holds the place after the job ended. Only the minimum data rate of Kestrel for an answer bounds this time.

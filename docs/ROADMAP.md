@@ -31,7 +31,6 @@ The release candidate 0.11.0-rc.1, and then the final release. Four entries in o
 - [T085](TODO.md#t085) Give a tick to the top of the resource axis.
 - [T084](TODO.md#t084) Stop the pan of the Gantt chart when the window loses the pointer capture. *If the cause is inside ScottPlot, report it there and leave the pan as it is.*
 - [T096](TODO.md#t096) Put the edge of the tracked progress on a Gantt bar at the date of the completed working days. *Issue 126.*
-- [T070](TODO.md#t070) Refuse a workbook that has a formula with no kept result.
 - [T095](TODO.md#t095) Keep the place, the size and the state of the main window. *Issue 135. The last change of the source before the freeze.*
 - [T073](TODO.md#t073) Make sure that the MSI does not repair itself for a second user. *A check at the install of the final release.*
 - [T043](TODO.md#t043) Install the MSI of the final 0.11.0 over a 0.11.0 pre-release. *A check at the install of the final release.*

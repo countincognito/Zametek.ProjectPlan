@@ -43,6 +43,12 @@ namespace Zametek.ViewModel.ProjectPlan
         public ImportIssueCollector Issues { get; }
 
         /// <summary>
+        /// The title that a cell of the row of titles gives to its column. The text of a text cell is the title as it is, and
+        /// not trimmed: a title with a space around it is not the title.
+        /// </summary>
+        public static string TitleOf(ImportCell cell) => cell.Kind == ImportCellKind.Text ? cell.Text : cell.Display;
+
+        /// <summary>
         /// Makes the table of a sheet. A title that the importer reads (<paramref name="knownTitles"/>) must be the title of one
         /// column: if two columns have it, the importer cannot know which one to read, and that is a problem.
         /// </summary>
@@ -59,8 +65,7 @@ namespace Zametek.ViewModel.ProjectPlan
             ArgumentNullException.ThrowIfNull(knownTitles);
             ArgumentNullException.ThrowIfNull(issues);
 
-            // The text of a text cell is the title as it is, and not trimmed: a title with a space around it is not the title.
-            string[] titles = [.. header.Select(x => x.Kind == ImportCellKind.Text ? x.Text : x.Display)];
+            string[] titles = [.. header.Select(TitleOf)];
             var table = new ImportTable(sheetName, titles, issues);
 
             for (int i = 0; i < titles.Length; i++)
