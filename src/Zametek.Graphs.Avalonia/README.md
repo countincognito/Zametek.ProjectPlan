@@ -5,7 +5,7 @@ Zametek.Graphs.Avalonia is a reusable **interactive graph control** that you can
 The application supplies everything that is specific to the application through one thin interface. This includes your domain graph, the settings, and the dialogs for save and error. Thus, a consumer writes an adapter and one line to connect it. The consumer does not write the logic for interaction, layout or export.
 
 - **Target framework:** `net10.0`
-- **Key dependencies:** Avalonia 12, ReactiveUI.Avalonia 12, SkiaSharp (through Svg.Skia), MSAGL (`AutomaticGraphLayout.Drawing`) and `Xaml.Behaviors.Avalonia`.
+- **Key dependencies:** Avalonia 12, ReactiveUI.Avalonia 12, SkiaSharp (through Svg.Skia), MSAGL (`AutomaticGraphLayout.Drawing`), `Xaml.Behaviors.Avalonia` and System.Reactive ([a dependency by design](#systemreactive-is-a-dependency-by-design)).
 - **Root namespace and XAML namespace:** `Zametek.Graphs.Avalonia`
 - Compiled bindings are on by default (`AvaloniaUseCompiledBindingsByDefault=true`).
 
@@ -118,6 +118,10 @@ public sealed class MyGraphHost : IGraphHost, IDisposable
 ```
 
 The library rebuilds the graph **each time `RebuildRequested` fires**. You own the throttling and the scheduling. The example observes on the task pool. The seed of the `BehaviorSubject` produces the initial layout.
+
+#### System.Reactive is a dependency by design
+
+The library references System.Reactive explicitly. Since version 24, ReactiveUI does not supply it transitively. The public API of the library uses a type of Rx: `IGraphHost.RebuildRequested` is an `IObservable<Unit>`, and `Unit` is in System.Reactive. Thus, a removal of System.Reactive from the library is a breaking change of the API for consumers. The example above also uses System.Reactive, for `BehaviorSubject` and `ObserveOn`.
 
 ### 2. Make the view-model
 

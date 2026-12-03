@@ -4,7 +4,7 @@ This file lists the items for the library only. It stays with the folder when th
 
 [The roadmap](../../docs/ROADMAP.md) of the repository gives the order of the work, and it names each open entry of this file by its number. When you delete an entry, remove its line from the roadmap in the same commit.
 
-Each open entry has a number in its title, for example G002, and an anchor with the same name in lower case (`g002`). An entry keeps its number until it is complete or declined, and no later entry gets that number again. A new entry takes the next free number. When the maintainer declines an entry, the entry leaves the list. A section "Declined entries" at the end of this file then keeps one line for it.
+Each open entry has a number in its title, for example G003, and an anchor with the same name in lower case (`g003`). An entry keeps its number until it is complete or declined, and no later entry gets that number again. A new entry takes the next free number. When the maintainer declines an entry, the entry leaves the list. A section "Declined entries" at the end of this file then keeps one line for it.
 
 The next free number is G006.
 
@@ -30,12 +30,8 @@ The next free number is G006.
 
   Route the lines again after a lost capture. Add a test to `GraphNodeDragBehaviorTests`.
 
-- [ ] <a id="g002"></a>**G002. Report the 32-bit byte count of a bitmap to Avalonia** *(2026-11-04)*
+## Declined entries
 
-  Avalonia 12.1.3 sizes the buffer of a `RenderTargetBitmap` with `SKImageInfo.BytesSize` of SkiaSharp, in `WriteableBitmapImpl`. That value is an `int` (width × height × 4), and it wraps above 2 GiB. A negative value causes an `ArgumentException`. A positive value gives a buffer that is too small, and `SKBitmap.Erase` then writes past its end. The result is an access violation, which the debugger of Visual Studio shows as `ExecutionEngineException`.
+The maintainer declined these entries. Each line keeps the number of its entry, and no later entry gets that number.
 
-  Version 12.1.4 and the main branch of Avalonia have the same code. A minimal reproduction is `new RenderTargetBitmap(new PixelSize(296369, 52223), new Vector(192, 192))`. The library does not get to this size, because `RasterSizeLimit` keeps each bitmap at 256 MiB or less. Keep the limit after a fix in Avalonia, because it also keeps the memory of an export small.
-
-  The JPEG encoder of SkiaSharp also stops the process on a side longer than 65,500 pixels. A report to SkiaSharp can be useful too.
-
-- [ ] <a id="g001"></a>**G001. System.Reactive is an explicit dependency by design** *(2026-08-02)* - Since version 24, ReactiveUI does not supply it transitively. The public API of the library exposes Rx types directly (`IGraphHost.RebuildRequested` is `IObservable<Unit>`). Thus, the removal of System.Reactive is a breaking change of the API for consumers. Review this item only together with the item for all of the repository in `docs/TODO.md`. That item cannot start until DynamicData and Dock stop their dependency on Rx.
+- **G002. Report the 32-bit byte count of a bitmap to Avalonia** *(declined on 2026-12-03)* No report goes to Avalonia or to SkiaSharp. `RasterSizeLimit` keeps each bitmap of the library at 256 MiB or less, and thus the library does not get to the fault. The limit stays. The comment of `RasterSizeLimit.cs` keeps the facts of the fault of Avalonia and of the JPEG encoder of SkiaSharp.

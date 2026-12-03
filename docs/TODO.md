@@ -249,6 +249,8 @@ The next free number is T099.
 
   *(2026-12-02)* The maintainer decided on the second choice: the import refuses a workbook that has a formula with no kept result. This is for 0.11.0-rc.1. Nobody started it.
 
+  *(2026-12-03)* The maintainer confirmed how the import refuses such a workbook. The import never calculates a formula, and it reads a formula with a kept result as its value, as today. The first formula with no kept result that the import reads stops the import with one problem. The problem names the cell and gives the cure: open the workbook in Excel and save it, or replace the formulas with values. The import then imports nothing. It does not examine the sheets and the cells that it does not read, and it does not scan all of the sheets.
+
 - [ ] <a id="t069"></a>**T069. Do not let a slow download hold a place of a job** *(2026-11-20, from the review of 0.11.0-beta.2)*
 
   `ProjectEndpoints.CompileAsync` and `ListScenariosAsync` write the answer inside the endpoint (`answer.Result.ExecuteAsync`). The limiter of the jobs frees the place of a job only after the endpoint returns. Thus, a client that reads a large answer slowly holds the place after the job ended. Only the minimum data rate of Kestrel for an answer bounds this time.
@@ -282,14 +284,6 @@ The next free number is T099.
   In a check with the built application, the `Tick` handler of a `DispatcherTimer` threw an exception. The application went on. `Dispatcher.UIThread.UnhandledException` was not raised, and the log had no line of the exception. An action that `Dispatcher.UIThread.Post` runs does reach the handler. The application has one such timer (`FadeInBehavior`).
 
   Find where Avalonia 12.1.3 puts the exception of a timer, and give it to the handler. Do the same check for a timer of the thread pool.
-
-- [ ] <a id="t064"></a>**T064. Tell the users about the recovery copies in the wiki** *(2026-11-18, from the recovery copy of the desktop)*
-
-  Since 0.11.0-beta.2, the desktop keeps a recovery copy of a plan with changes, every 5 minutes and before it ends after an exception. The next start asks about a copy that a run left. The menu "Settings" has the item "Keep a Recovery Copy". The copies are in the folder `recovery`, next to the settings and the logs (`.zametek/projectplan.net` in the folder of the user). The wiki does not say this.
-
-  The time between two copies is 5 minutes, and no setting changes it. Decide if a user needs to change it.
-
-  *(2026-12-02)* The maintainer decided to write a draft of the page before 0.11.0-rc.1. A draft is outside the repository and outside the wiki, and nobody published it. The question of a setting for the 5 minutes stays open.
 
 - [ ] <a id="t063"></a>**T063. Do not read `OrderableActivities` on the thread of a compile** *(2026-11-14, from the review of `src`)*
 
@@ -373,8 +367,8 @@ The next free number is T099.
   - Dock after 12.1.0.6, because it needs ReactiveUI 26.
   - ReactiveUI.Avalonia after 12.1.2, because each newer version needs a newer ReactiveUI. Version 12.1.6 needs ReactiveUI 26.0.1. Version 12.1.7 needs ReactiveUI 27.0.0 and Splat 22.0.1. Versions 12.1.8 and 12.1.9 need ReactiveUI 28.0.0.
   - SkiaSharp 4 and Svg.Skia from 5.2, because they break Linux.
-  - Svg.Controls.Skia.Avalonia after 12.0.0.13, because 12.0.0.14 needs Svg.Skia 5.2.0. From 12.0.0.15, it also adds the SkiaSharp 4 native assets for Linux.
-  - Avalonia 12.2, for 0.11.0. Version 12.2.0 is from 2026-11-23, and 12.2.1 is from 2026-12-01. Dock 12.2.0, Xaml.Behaviors.Avalonia 12.2.0 and Svg.Controls.Skia.Avalonia 12.2.0 need Avalonia 12.2, and thus they go with it. *(2026-12-03)* T098 is the upgrade, and it gives the packages that move together.
+  - Svg.Controls.Skia.Avalonia after 12.0.0.13, because 12.0.0.14 needs Svg.Skia 5.2.0. From 12.0.0.15, it also adds the SkiaSharp 4 native assets for Linux. *(2026-12-03)* The maintainer decided that this hold stays when Avalonia moves to 12.2 (T098).
+  - Avalonia 12.2, for 0.11.0. Version 12.2.0 is from 2026-11-23, and 12.2.1 is from 2026-12-01. Dock 12.2.0 and Xaml.Behaviors.Avalonia 12.2.0 need Avalonia 12.2, and thus they go with it. Svg.Controls.Skia.Avalonia 12.2.0 also needs Avalonia 12.2, but the hold above keeps it out. *(2026-12-03)* T098 is the upgrade, and it gives the packages that move together.
   - `Microsoft.Extensions.*` 11 and xunit v3.
 
   On 2026-11-14, the packages that follow were behind, and the review knows no reason to hold them. Each line gives the version in use, and then the newest version that the holds above let the repository take. Do a check of each one before a bump.
@@ -400,7 +394,9 @@ The next free number is T099.
   - ReactiveUI, to 28.0.0, which needs Splat 22.0.1 and ReactiveUI.Primitives 10.2.3. ReactiveUI.Avalonia has no version 12.2. Its newest version, 12.1.9, needs ReactiveUI 28.0.0. Splat.Autofac moves to 22, which needs Splat 22.
   - Xaml.Behaviors.Avalonia and Xaml.Behaviors.Interactions.DragAndDrop.DataGrid, to 12.2.0, which needs Avalonia 12.2.0.
 
-  Svg.Controls.Skia.Avalonia 12.2.0 needs Avalonia.Skia 12.2.0, Svg.Skia 5.2.4 and SkiaSharp.NativeAssets.Linux 4.151.1. A hold of T053 keeps Svg.Skia from 5.2 and SkiaSharp 4 out of the repository, because they break Linux. Thus, decide first: keep Svg.Controls.Skia.Avalonia 12.0.0.13 with Avalonia 12.2, or correct the fault on Linux first. Nobody tried 12.0.0.13 with Avalonia 12.2.
+  Svg.Controls.Skia.Avalonia 12.2.0 needs Avalonia.Skia 12.2.0, Svg.Skia 5.2.4 and SkiaSharp.NativeAssets.Linux 4.151.1. Version 12.2.0.1 needs the same native assets and Svg.Skia 5.2.5. A hold of T053 keeps Svg.Skia from 5.2 and SkiaSharp 4 out of the repository, because they break Linux. The repository uses version 12.0.0.13. Its package asks only for Avalonia.Skia 12.0.0 or later and Svg.Skia 5.1.1 or later. Thus, NuGet accepts it next to Avalonia 12.2.
+
+  *(2026-12-03)* The maintainer decided to keep Svg.Controls.Skia.Avalonia 12.0.0.13 with Avalonia 12.2. The trial of this pair is the first step of the upgrade: the build, and the tests on Windows and on Linux. If the trial fails, stage 3 of [the roadmap](ROADMAP.md) stops, and the maintainer decides again. Nobody did the trial.
 
   Dock changes how a tab floats and how it keeps a view, and the faults of 2026-12-02 were there (81800e8e and f08311c0). Thus, do the checks of the floating tabs and of the grids in the built application again. T094 lists the behaviors of a grid that Dock keeps. Also examine the Browser head again. The versions and the dependencies are from nuget.org on 2026-12-03. The work is medium to large.
 
@@ -571,6 +567,8 @@ The next free number is T099.
 - [ ] <a id="t031"></a>**T031. Remove System.Reactive when DynamicData and Dock have no dependency on Rx** *(2026-08-02, last checked 2026-11-20)*
 
   ReactiveUI 24 no longer uses System.Reactive. But removal has no value while other packages still depend on it. Thus, the assembly ships in all cases.
+
+  A removal is also a breaking change of the API of the graph library, as [its README](../src/Zametek.Graphs.Avalonia/README.md#systemreactive-is-a-dependency-by-design) says.
 
   **Dock.** Dock now ships two lanes. The Dock documentation recommends the suffixed System.Reactive lane (`Dock.Model.ReactiveUI.Reactive`, with `ReactiveUI.Reactive`). It calls the unsuffixed family the optional ReactiveUI.Primitives lane (`docfx/articles/dock-reactiveui.md` in the Dock repository).
 

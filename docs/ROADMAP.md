@@ -33,7 +33,6 @@ The release candidate 0.11.0-rc.1, and then the final release. Four entries in o
 - [T096](TODO.md#t096) Put the edge of the tracked progress on a Gantt bar at the date of the completed working days. *Issue 126.*
 - [T070](TODO.md#t070) Refuse a workbook that has a formula with no kept result.
 - [T095](TODO.md#t095) Keep the place, the size and the state of the main window. *Issue 135. The last change of the source before the freeze.*
-- [T064](TODO.md#t064) Tell the users about the recovery copies in the wiki. *A draft of the page is ready.*
 - [T073](TODO.md#t073) Make sure that the MSI does not repair itself for a second user. *A check at the install of the final release.*
 - [T043](TODO.md#t043) Install the MSI of the final 0.11.0 over a 0.11.0 pre-release. *A check at the install of the final release.*
 
@@ -92,7 +91,7 @@ The upgrade to Avalonia 12.2 with Dock 12.2 and Xaml.Behaviors.Avalonia 12.2, an
 
 **Planned**
 
-- [T098](TODO.md#t098) Upgrade to Avalonia 12.2 and Dock 12.2. *The first entry of this stage. Decide first which version of Svg.Controls.Skia.Avalonia goes with it.*
+- [T098](TODO.md#t098) Upgrade to Avalonia 12.2 and Dock 12.2. *The first entry of this stage. Svg.Controls.Skia.Avalonia stays at 12.0.0.13. The first step is a trial of Avalonia 12.2 with that version, on Windows and on Linux. If the trial fails, the stage stops, and the maintainer decides again.*
 - [T031](TODO.md#t031) Remove System.Reactive when DynamicData and Dock have no dependency on Rx. *Only when the two packages permit it.*
 - [T030](TODO.md#t030) Remove `SyncedMultiComboBox` when Ursa follows `SelectedItems`. *Only when Ursa permits it.*
 - [T048](TODO.md#t048) Give the controls names for a screen reader.
@@ -186,8 +185,3 @@ The Browser head is an experiment. It builds in CI, and it gets no other work.
 - [T021](TODO.md#t021) Reconsider single-threaded WebAssembly when the browser head does real work.
 - [T019](TODO.md#t019) Find why a publish of the Browser head waits in the workload restore.
 - [T007](TODO.md#t007) Run the schedule simulation in small batches in the web host.
-
-### The graph library
-
-- [G002](../src/Zametek.Graphs.Avalonia/TODO.md#g002) Report the 32-bit byte count of a bitmap to Avalonia. *A report to another project. The maintainer posts it.*
-- [G001](../src/Zametek.Graphs.Avalonia/TODO.md#g001) System.Reactive is an explicit dependency by design. *A record of a decision, and not work. It can go to the README of the library.*
