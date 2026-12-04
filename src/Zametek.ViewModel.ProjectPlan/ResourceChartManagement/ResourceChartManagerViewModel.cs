@@ -481,12 +481,16 @@ namespace Zametek.ViewModel.ProjectPlan
 
             IYAxis yAxis = BuildResourceChartYAxis(plotModel);
 
-            // With no series, the resource axis has the tick 0.
-            int tickCount = Math.Max(1, labels.Count);
+            // Each series that the chart shows adds 0 or 1 on a day. Thus, the top of the resource axis can be the count of
+            // these series, and the ticks go from 0 to that count, both included. With no series, the ticks are 0 and 1, as
+            // the axis goes from 0 to 1 (see the rectangle above). A tick above the highest headcount is outside the axis,
+            // and so the chart does not draw it.
+            int top = Math.Max(1, labels.Count);
+            int[] ticks = [.. Enumerable.Range(0, top + 1)];
 
             yAxis.SetTicks(
-                [.. Enumerable.Range(0, tickCount).Select(Convert.ToDouble)],
-                [.. Enumerable.Range(0, tickCount).Select(x => Convert.ToString(x))]);
+                [.. ticks.Select(Convert.ToDouble)],
+                [.. ticks.Select(x => x.ToString(CultureInfo.InvariantCulture))]);
 
             plotModel.Axes.AutoScale();
 

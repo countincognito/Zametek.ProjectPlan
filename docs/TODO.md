@@ -119,12 +119,6 @@ The next free number is T100.
 
   Show the note on the chart and in its image when the chart does not show a part. Show no note when the chart shows all the parts, or when "Show Hidden" is on.
 
-- [ ] <a id="t085"></a>**T085. Give a tick to the top of the resource axis** *(2026-11-28, from the release checks of 0.11.0-beta.3 in the built application)*
-
-  The resource chart stacks one series for each resource, and each series adds 0 or 1 on each day. Thus, the top of the resource axis is the highest headcount, and that can be the count of the series. But the ticks go from 0 to the count of the series minus 1 (`Enumerable.Range(0, labels.Count)` in `ResourceChartManagerViewModel`). Thus, a chart with one series has only the tick 0. On a day when all the resources work, the top of the axis has no tick. A chart with no series has an axis from 0 to 1 and only the tick 0 too.
-
-  The ticks are so since 6021bf99 (2025-08-17), which gave the axis ticks at whole numbers. Give the ticks from 0 to the count of the series. Then a chart with no series gets the ticks 0 and 1. Add a test for the ticks.
-
 - [ ] <a id="t084"></a>**T084. Stop the pan of the Gantt chart when the window loses the pointer capture** *(2026-11-28, from the release checks of 0.11.0-beta.3 in the built application)*
 
   A left drag with no Shift pans the Gantt chart, with the pan of ScottPlot and not a drag of the application. The check took the capture away during such a pan. Then a move with no button down continued to pan the chart, until the next release. Only the view changes, and the plan does not change. The drag with Shift, which changes a duration, is correct: `Gantt_PointerCaptureLost` puts the bar back.
