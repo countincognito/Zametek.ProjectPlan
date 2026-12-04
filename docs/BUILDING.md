@@ -62,18 +62,23 @@ dotnet husky install
 
 At each commit, the hook (`.husky/pre-commit`) does these checks on `Zametek.ProjectPlan.slnf`:
 
-1. `dotnet format style --verify-no-changes` checks the style of the source code.
-2. `dotnet format analyzers --verify-no-changes` checks the analyzer rules.
-3. `dotnet build --no-restore --configuration Debug` builds the source code.
-4. `dotnet test --no-build --configuration Debug --blame-hang-timeout 10m --blame-hang-dump-type none` starts the test suites. A test that waits for more than 10 minutes ends the run, and the output names that test.
+1. `dotnet format whitespace --verify-no-changes` checks the whitespace of the C# files (refer to [Line endings](#line-endings)).
+2. `dotnet format style --verify-no-changes` checks the style of the source code.
+3. `dotnet format analyzers --verify-no-changes` checks the analyzer rules.
+4. `dotnet build --no-restore --configuration Debug` builds the source code.
+5. `dotnet test --no-build --configuration Debug --blame-hang-timeout 10m --blame-hang-dump-type none` starts the test suites. A test that waits for more than 10 minutes ends the run, and the output names that test.
 
-If the style check or the analyzer check produces errors, enter `dotnet format style` or `dotnet format analyzers`. These commands correct the errors for you. Then stage the changes again and commit.
+If the whitespace check, the style check or the analyzer check produces errors, enter `dotnet format whitespace`, `dotnet format style` or `dotnet format analyzers`. These commands correct the errors for you. CI does the same three checks, each in a step of its own. Then stage the changes again and commit.
 
 To prevent the installation of the hooks (for example in CI), set the `HUSKY` environment variable to `0`. To ignore the hook for one commit, use `git commit --no-verify`.
 
 ## Line endings
 
-Each text file in the repository has LF line endings. `.gitattributes` (`* text=auto eol=lf`) and `.editorconfig` (`end_of_line = lf`) set this rule. The attribute `eol=lf` also gives LF at a checkout on Windows, when `core.autocrlf` is `true`. One commit changed only the line endings of 143 files, from CRLF to LF. The file `.git-blame-ignore-revs` names this commit, and GitHub reads the file with no setting. To make a local `git blame` ignore the commit, enter this command:
+Each text file in the repository has LF line endings. `.gitattributes` (`* text=auto eol=lf`) and `.editorconfig` (`end_of_line = lf`) set this rule. The attribute `eol=lf` also gives LF at a checkout on Windows, when `core.autocrlf` is `true`. One commit changed only the line endings of 143 files, from CRLF to LF.
+
+Each C# file is UTF-8 with no byte order mark (`charset = utf-8`), and it ends with a newline (`insert_final_newline = true`). The check `dotnet format whitespace --verify-no-changes` of the hook and of CI holds the C# files of `Zametek.ProjectPlan.slnf` to these rules and to the formatting rules of `.editorconfig`. The check does not examine generated source code. Thus, generated files keep their byte order mark, for example the `*.Designer.cs` files of the resources. It does not examine other files, for example `.csproj` and `.resx` files. One commit changed only the whitespace of 325 C# files: it removed the byte order marks, and it added the final newlines.
+
+The file `.git-blame-ignore-revs` names the two commits, and GitHub reads the file with no setting. To make a local `git blame` ignore the commits, enter this command:
 
 ```
 git config blame.ignoreRevsFile .git-blame-ignore-revs
