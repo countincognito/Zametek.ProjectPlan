@@ -6,7 +6,23 @@ This file lists the maintainer-internal engineering intents that must version wi
 
 Each open entry has a number in its title, for example T035, and an anchor with the same name in lower case (`t035`). An entry keeps its number until it is complete or declined, and no later entry gets that number again. A new entry takes the next free number. When the maintainer declines an entry, the entry leaves the list. [Declined entries](#declined-entries) then keeps one line for it. `RoadmapTests` holds this file, the list of the graph library and the roadmap to these rules.
 
-The next free number is T099.
+The next free number is T100.
+
+- [ ] <a id="t099"></a>**T099. Let the user set the time between two recovery copies** *(2026-12-04, from the decision of the maintainer on the question that T064 left)*
+
+  The desktop writes a recovery copy of a plan with changes every 5 minutes, and no setting changes this time. T064 asked if a user must have a setting for the 5 minutes. T064 left the list in 1923f924, when the wiki got the page about the recovery copies, and the question had no answer. On 2026-12-04, the maintainer asked for this entry. The work does not start now.
+
+  `ProjectRecovery.Interval` in `src/Zametek.ViewModel.ProjectPlan/Recovery/ProjectRecovery.cs` is `TimeSpan.FromMinutes(5)`. It is static and read-only. `Start` makes the timer with this time, and nothing changes the timer after that. The item "Keep a Recovery Copy" of the menu "Settings" (`KeepRecoveryCopy` of the setting service) switches the copies of the timer on and off.
+
+  Two copies ignore the setting. The first is the copy at an end after an error. The second is the copy of a plan that the user opened from the copy of an earlier run.
+
+  Decide these points in the work:
+  - A short list of times, for example 1, 5 and 15 minutes, or a free number.
+  - The place of the value. The stored version of the application settings is v0_6_1 (`AppSettingsModel`). `KeepRecoveryCopy` and `CompilationTimeoutMilliseconds` came into that version as new members with a default value. Thus, a new member does not need a new stored version.
+  - A timer that runs must take a new time when the user changes it (`ITimer.Change`).
+  - The wiki page Recovery-copies.md gives the 5 minutes in three places. Change the page with the work.
+
+  Nobody examined the cost of a copy each minute for a large plan. A copy writes the full project file. Nobody asked for the setting.
 
 - [ ] <a id="t095"></a>**T095. Keep the place, the size and the state of the main window** *(2026-12-02, from [issue 135](https://github.com/countincognito/Zametek.ProjectPlan/issues/135) of the repository)*
 
