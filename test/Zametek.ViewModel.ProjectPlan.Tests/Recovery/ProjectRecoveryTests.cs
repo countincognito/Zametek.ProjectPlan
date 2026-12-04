@@ -579,10 +579,16 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
 
         // A copy at an interval is on its way when the user closes the application and agrees to lose the changes. The end
         // waits for the write, and then it removes the copy. Thus, the next start has no copy of those changes.
+        //
+        // The check needs no thread of the pool. The write blocks one, and a busy test host can have no free one for some
+        // seconds. Before, the end ran on the pool and a delay of the pool watched it: when no thread was free, the end
+        // stopped at its own limit of 5 s before the delay ended, and an end that waited looked like an end that did not
+        // wait. Now the end runs on a thread of its own (LongRunning), the test watches it with a blocking wait on an
+        // event, and the wait of the end has the limit of the test.
         [Fact]
         public async Task End_Given_AWriteInProgress_Then_TheEndWaitsForItAndNoCopyStays()
         {
-            using Harness harness = Harness.Make();
+            using Harness harness = Harness.Make(endWait: s_TestLimit);
             harness.Core.IsProjectScenarioUpdated = true;
             using var started = new ManualResetEventSlim();
             using var goOn = new ManualResetEventSlim();
@@ -594,9 +600,28 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             Task<bool> write = Task.Run(harness.Recovery.WriteCopyIfChangedAsync);
             started.Wait(s_TestLimit).ShouldBeTrue();
 
-            Task end = Task.Run(() => harness.Recovery.End(keepCopy: false));
+            using var endStarted = new ManualResetEventSlim();
+            using var endReturned = new ManualResetEventSlim();
+            Task end = Task.Factory.StartNew(
+                () =>
+                {
+                    endStarted.Set();
 
-            (await Task.WhenAny(end, Task.Delay(TimeSpan.FromMilliseconds(250)))).ShouldNotBe(end, @"the end did not wait for the write");
+                    try
+                    {
+                        harness.Recovery.End(keepCopy: false);
+                    }
+                    finally
+                    {
+                        endReturned.Set();
+                    }
+                },
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
+            endStarted.Wait(s_TestLimit).ShouldBeTrue();
+
+            endReturned.Wait(TimeSpan.FromMilliseconds(250)).ShouldBeFalse(@"the end did not wait for the write");
             goOn.Set();
             await end.WaitAsync(s_TestLimit);
             await write.WaitAsync(s_TestLimit);
