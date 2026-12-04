@@ -1,6 +1,6 @@
 THIRD-PARTY NOTICES
 
-projectplan.net and zpp, version 0.11.0-beta.3
+projectplan.net and zpp, version 0.11.0-rc.1
 
 The desktop application (projectplandotnet) and the command line tool (zpp) contain software of other parties. This file
 lists each package that a release contains, with its license and its copyright. Then it gives the text of each license,

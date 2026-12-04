@@ -395,7 +395,7 @@ The server answers a request to compile a project when the job ends. A simulatio
 
 ```json
 {
-  "version": "0.11.0-beta.3",
+  "version": "0.11.0-rc.1",
   "culture": "en-GB",
   "timeZone": "Europe/London",
   "limits": {
