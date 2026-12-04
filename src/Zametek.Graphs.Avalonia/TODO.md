@@ -32,6 +32,7 @@ The next free number is G006.
 
 ## Declined entries
 
-The maintainer declined these entries. Each line keeps the number of its entry, and no later entry gets that number.
+The maintainer declined these entries. Each line keeps the number of its entry, and no later entry gets that number. G001 left the list for a different reason, and its line says where it went.
 
 - **G002. Report the 32-bit byte count of a bitmap to Avalonia** *(declined on 2026-12-03)* No report goes to Avalonia or to SkiaSharp. `RasterSizeLimit` keeps each bitmap of the library at 256 MiB or less, and thus the library does not get to the fault. The limit stays. The comment of `RasterSizeLimit.cs` keeps the facts of the fault of Avalonia and of the JPEG encoder of SkiaSharp.
+- **G001. System.Reactive is an explicit dependency by design** *(moved on 2026-12-03)* This is a decision and not work. Its text is now in [the README of the library](README.md#systemreactive-is-a-dependency-by-design), in the section "System.Reactive is a dependency by design".

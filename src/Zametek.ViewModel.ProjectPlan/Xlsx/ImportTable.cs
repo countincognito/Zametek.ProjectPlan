@@ -14,8 +14,12 @@ namespace Zametek.ViewModel.ProjectPlan
     /// </remarks>
     internal sealed class ImportTable
     {
-        private readonly Dictionary<string, int> m_ColumnIndexes = new(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> m_UnusableTitles = new(StringComparer.OrdinalIgnoreCase);
+        // The rule that tells if a title is a title that the importer knows: the case of the letters does not matter. Each
+        // place that compares titles uses it, so that the table and the reader agree on the columns that the importer reads.
+        private static readonly StringComparer s_TitleComparer = StringComparer.OrdinalIgnoreCase;
+
+        private readonly Dictionary<string, int> m_ColumnIndexes = new(s_TitleComparer);
+        private readonly HashSet<string> m_UnusableTitles = new(s_TitleComparer);
         private readonly List<ImportRow> m_Rows = [];
 
         private ImportTable(
@@ -49,6 +53,22 @@ namespace Zametek.ViewModel.ProjectPlan
         public static string TitleOf(ImportCell cell) => cell.Kind == ImportCellKind.Text ? cell.Text : cell.Display;
 
         /// <summary>
+        /// Whether the title of a column is <paramref name="knownTitle"/>. The case of the letters does not matter.
+        /// </summary>
+        public static bool IsTitle(
+            string title,
+            string knownTitle) => s_TitleComparer.Equals(title, knownTitle);
+
+        /// <summary>
+        /// Whether the importer reads the columns with this title: the title is one of <paramref name="knownTitles"/>. This is
+        /// so for each column with the title, also when two columns have it, which is a problem of its own (see
+        /// <see cref="Create"/>).
+        /// </summary>
+        public static bool IsKnownTitle(
+            string title,
+            IReadOnlyList<string> knownTitles) => knownTitles.Any(known => IsTitle(title, known));
+
+        /// <summary>
         /// Makes the table of a sheet. A title that the importer reads (<paramref name="knownTitles"/>) must be the title of one
         /// column: if two columns have it, the importer cannot know which one to read, and that is a problem.
         /// </summary>
@@ -75,7 +95,7 @@ namespace Zametek.ViewModel.ProjectPlan
 
             foreach (string known in knownTitles)
             {
-                List<int> places = [.. Enumerable.Range(0, titles.Length).Where(i => string.Equals(titles[i], known, StringComparison.OrdinalIgnoreCase))];
+                List<int> places = [.. Enumerable.Range(0, titles.Length).Where(i => IsTitle(titles[i], known))];
 
                 if (places.Count < 2)
                 {

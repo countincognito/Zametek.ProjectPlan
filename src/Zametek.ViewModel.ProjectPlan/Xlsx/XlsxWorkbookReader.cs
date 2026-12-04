@@ -24,7 +24,8 @@ namespace Zametek.ViewModel.ProjectPlan
     /// <para>
     /// The reader does not calculate formulas. A cell with a formula holds the result that the file keeps of it. The library
     /// calculates each formula of the workbook that has no kept result, also on the sheets that the importer does not read,
-    /// and nothing stops it. Thus, a formula with no kept result stops the import at once, with one problem.
+    /// and nothing stops it. Thus, a formula with no kept result in a title, or in a column that the importer reads, stops
+    /// the import at once, with one problem. In a column that the importer does not read, such a formula is a blank cell.
     /// </para>
     /// </remarks>
     internal sealed class XlsxWorkbookReader : IDisposable
@@ -189,9 +190,14 @@ namespace Zametek.ViewModel.ProjectPlan
         /// </summary>
         /// <param name="sheetName">The name of the sheet.</param>
         /// <param name="knownTitles">The titles that the importer reads in the sheet.</param>
+        /// <param name="otherColumnsRead">
+        /// Gives, from the titles of the sheet, the places of the columns that the importer also reads and whose titles are not
+        /// in <paramref name="knownTitles"/>. Null when the importer reads no other column.
+        /// </param>
         public ImportTable? Table(
             string sheetName,
-            IReadOnlyList<string> knownTitles)
+            IReadOnlyList<string> knownTitles,
+            Func<IReadOnlyList<string>, IEnumerable<int>>? otherColumnsRead = null)
         {
             ArgumentNullException.ThrowIfNull(sheetName);
             ArgumentNullException.ThrowIfNull(knownTitles);
@@ -211,7 +217,7 @@ namespace Zametek.ViewModel.ProjectPlan
 
             for (int column = 1; column <= lastTitle; column++)
             {
-                ImportCell cell = Convert(sheet.Cell(1, column), title: null);
+                ImportCell cell = Convert(sheet.Cell(1, column), title: null, isRead: true);
 
                 if (cell.IsEmpty)
                 {
@@ -233,7 +239,17 @@ namespace Zametek.ViewModel.ProjectPlan
                 return null;
             }
 
-            return ImportTable.Create(sheet.Name, header, Rows(sheet, header), knownTitles, m_Issues);
+            // The importer reads a column with a title that it knows, by the rule of the table, and the other columns that it
+            // says it reads.
+            string[] titles = [.. header.Select(ImportTable.TitleOf)];
+            bool[] isRead = [.. titles.Select(x => ImportTable.IsKnownTitle(x, knownTitles))];
+
+            foreach (int column in otherColumnsRead?.Invoke(titles) ?? [])
+            {
+                isRead[column] = true;
+            }
+
+            return ImportTable.Create(sheet.Name, header, Rows(sheet, header, isRead), knownTitles, m_Issues);
         }
 
         // The rows under the titles that hold a value in a column that has a title. Each cell is the one in its column, so that
@@ -245,7 +261,8 @@ namespace Zametek.ViewModel.ProjectPlan
         // gives a blank cell for a place after the end of its cells).
         private IEnumerable<(int Number, ImportCell[] Cells)> Rows(
             IXLWorksheet sheet,
-            IReadOnlyList<ImportCell> header)
+            IReadOnlyList<ImportCell> header,
+            IReadOnlyList<bool> isRead)
         {
             int width = header.Count;
             int count = 0;
@@ -267,7 +284,7 @@ namespace Zametek.ViewModel.ProjectPlan
 
                 for (int column = 0; column < length; column++)
                 {
-                    cells[column] = Convert(sheet.Cell(row, column + 1), header[column]);
+                    cells[column] = Convert(sheet.Cell(row, column + 1), header[column], isRead[column]);
                     hasValue |= !cells[column].IsEmpty;
                 }
 
@@ -296,11 +313,14 @@ namespace Zametek.ViewModel.ProjectPlan
         }
 
         // The value of a cell. A cell that holds a formula holds the result that the file keeps of it. The reader does not
-        // calculate formulas. Thus, the first formula with no kept result that the reader gets to stops the import, with one
-        // problem. The title is the title of the column of the cell, or null for a cell of the row of titles.
+        // calculate formulas. Thus, the first formula with no kept result that the reader gets to in a title, or in a column
+        // that the importer reads, stops the import, with one problem. In a column that the importer does not read, such a
+        // formula is a blank cell: the column belongs to the person who made the workbook. The title is the title of the
+        // column of the cell, or null for a cell of the row of titles.
         private ImportCell Convert(
             IXLCell cell,
-            ImportCell? title)
+            ImportCell? title,
+            bool isRead)
         {
             // The load marks a formula with no kept result, and NeedsRecalculation only reads that mark. Do not read
             // IXLCell.Value: for such a formula, it calculates each formula of the workbook that has no kept result. A formula
@@ -312,6 +332,11 @@ namespace Zametek.ViewModel.ProjectPlan
             if (cell.NeedsRecalculation
                 || (cell.HasFormula && value.Type == XLDataType.Blank))
             {
+                if (!isRead)
+                {
+                    return ImportCell.Blank;
+                }
+
                 m_Issues.Add(new ImportIssue
                 {
                     Code = ImportIssueCodes.FormulaWithoutResult,

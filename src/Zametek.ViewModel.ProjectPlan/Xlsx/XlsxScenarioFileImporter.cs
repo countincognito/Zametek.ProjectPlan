@@ -126,7 +126,8 @@ namespace Zametek.ViewModel.ProjectPlan
         ];
 
         // The sheets of the trackers have one column that is read by its title, the Id. The columns after it are the times, and
-        // their titles are the times (or the days that they are, when the workbook shows dates).
+        // their titles are the times (or the days that they are, when the workbook shows dates). The importer reads each of
+        // them by its place (see TimeColumns).
         private static readonly IReadOnlyList<string> s_TrackerColumnTitles =
         [
             nameof(ActivityModel.Id)
@@ -464,12 +465,21 @@ namespace Zametek.ViewModel.ProjectPlan
             }
         }
 
+        // The places of the columns of the times on the sheet of a tracker: the columns after the first column titled Id. The
+        // importer reads them, and their titles are not ones that the importer knows.
+        private static IEnumerable<int> TimeColumns(IReadOnlyList<string> titles)
+        {
+            int idIndex = titles.TakeWhile(x => !ImportTable.IsTitle(x, nameof(ActivityModel.Id))).Count();
+
+            return Enumerable.Range(idIndex + 1, Math.Max(titles.Count - idIndex - 1, 0));
+        }
+
         private static void ImportWorksheetActivityTrackers(
             XlsxWorkbookReader reader,
             IDictionary<int, DependentActivityModel> dependentActivityLookup,
             bool areActivitiesComplete)
         {
-            ImportTable? table = reader.Table(Resource.ProjectPlan.Reporting.Reporting_WorksheetActivityTracker, s_TrackerColumnTitles);
+            ImportTable? table = reader.Table(Resource.ProjectPlan.Reporting.Reporting_WorksheetActivityTracker, s_TrackerColumnTitles, TimeColumns);
 
             if (table is null)
             {
@@ -508,7 +518,7 @@ namespace Zametek.ViewModel.ProjectPlan
             bool areActivitiesComplete)
         {
             int resourceId = resource.Id;
-            ImportTable? table = reader.Table($@"{Resource.ProjectPlan.Reporting.Reporting_WorksheetResourceTracker} ({resourceId})", s_TrackerColumnTitles);
+            ImportTable? table = reader.Table($@"{Resource.ProjectPlan.Reporting.Reporting_WorksheetResourceTracker} ({resourceId})", s_TrackerColumnTitles, TimeColumns);
 
             if (table is null)
             {
