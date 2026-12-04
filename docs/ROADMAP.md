@@ -39,6 +39,7 @@ Corrections from the reviews, and three small additions to the outputs. No chang
 - [T094](TODO.md#t094) Examine the other behaviors of a grid that Dock keeps, and keep the sort of a grid. *The check of an open cell edit in a hidden grid was done in stage 1, on 2026-12-04.*
 - [T079](TODO.md#t079) Do two smaller things for the desktop application.
 - [T099](TODO.md#t099) Let the user set the time between two recovery copies. *The maintainer asked for the entry on 2026-12-04.*
+- [T101](TODO.md#t101) Examine the place of the main window with two screens, with a scaling other than 100 %, and on macOS and Linux. *The maintainer asked for the entry on 2026-12-04.*
 - [T067](TODO.md#t067) Do three smaller things from the review of 0.11.0-beta.2.
 - [T065](TODO.md#t065) Find where an exception of a `DispatcherTimer` goes.
 - [T068](TODO.md#t068) Do the checks of the dates in the application. *The maintainer decided on 2026-12-02 to do this.*

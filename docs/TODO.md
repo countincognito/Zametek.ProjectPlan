@@ -6,7 +6,30 @@ This file lists the maintainer-internal engineering intents that must version wi
 
 Each open entry has a number in its title, for example T035, and an anchor with the same name in lower case (`t035`). An entry keeps its number until it is complete or declined, and no later entry gets that number again. A new entry takes the next free number. When the maintainer declines an entry, the entry leaves the list. [Declined entries](#declined-entries) then keeps one line for it. `RoadmapTests` holds this file, the list of the graph library and the roadmap to these rules.
 
-The next free number is T101.
+The next free number is T102.
+
+- [ ] <a id="t101"></a>**T101. Examine the place of the main window with two screens, with a scaling other than 100 %, and on macOS and Linux** *(2026-12-04, from the work on T095)*
+
+  Since a881b255 (issue 135), the close of the desktop saves the place, the size and the maximized state of the main window in the settings file. At the next start, `MainWindowPlacementRule` uses the saved place only when enough of the title strip is in the working area of one screen. Else, the window system gives the place. In both cases, the rule limits the size to the working area (the remarks of the rule give the numbers).
+
+  The checks of 2026-12-04 in the built application were on Windows, with one screen of 1920 × 1080 pixels at a scaling of 100 %. A program moved the window with messages of Windows, and not with the mouse. These were the checks:
+  - A first start with no saved value, and a start after a close.
+  - A move and a change of size, then a close and a start.
+  - A close of a maximized window, and a close of a minimized window.
+  - Values by hand in the settings file. These were a place off the screen, the edges of the title strip, a size larger than the screen, and numbers that are not usable.
+  - A close of a plan with changes: Cancel at the question saves nothing, and OK saves.
+
+  Nobody examined these cases:
+  - Two screens, and a screen that is gone at the start. Only the tests of the rule (`MainWindowPlacementRuleTests`) cover them.
+  - A scaling other than 100 %. Nobody saw which scaling Avalonia uses for the window size before the window shows, when its screen and the primary screen have different scalings.
+  - A maximized window that the user moved to another screen. By the code, the close saves the normal place of its last normal state. The next start then maximizes it on the screen of that place.
+  - A window that Windows snapped to a half of the screen. Such a window is in the normal state, and thus, by the code, the close saves its snapped place and size.
+  - A drag of the title bar with the mouse.
+  - macOS.
+  - A Linux desktop with X11. On Windows, the notifications of a move and of a change of size at a maximize or a minimize come before the state changes. Thus, the window posts a check to the dispatcher at each notification (`MainWindowPlacementTracker`). Nobody saw this check on X11, where the order of the notifications can be different.
+  - Wayland. There, a program cannot set the place of its window. The size and the maximized state must still apply.
+
+  Do the checks above in each case, and correct what fails. The remarks of `MainWindowPlacementRule` give the same limits, and `App.axaml.cs` points there. Change these remarks with the work.
 
 - [ ] <a id="t100"></a>**T100. Examine a tracker percentage outside 0 to 100 that comes from a file** *(2026-12-04, from the work on T096)*
 
