@@ -50,6 +50,7 @@ Corrections from the reviews, and three small additions to the outputs. No chang
 - [T046](TODO.md#t046) Stop the cache of non-working days from taking a gap as known.
 - [T037](TODO.md#t037) Let the date of the target in the dock "Simulation" write the target date.
 - [T036](TODO.md#t036) Put Inter into the chart SVG files.
+- [T100](TODO.md#t100) Examine a tracker percentage outside 0 to 100 that comes from a file. *The maintainer asked for the entry on 2026-12-04.*
 - [T006](TODO.md#t006) Show the problems of an import in a window of their own.
 - [T005](TODO.md#t005) Write the report of the import problems from `zpp`.
 - [T004](TODO.md#t004) Report the problems of an MS Project import in the same way.

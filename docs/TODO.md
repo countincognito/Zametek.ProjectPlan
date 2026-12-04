@@ -6,7 +6,17 @@ This file lists the maintainer-internal engineering intents that must version wi
 
 Each open entry has a number in its title, for example T035, and an anchor with the same name in lower case (`t035`). An entry keeps its number until it is complete or declined, and no later entry gets that number again. A new entry takes the next free number. When the maintainer declines an entry, the entry leaves the list. [Declined entries](#declined-entries) then keeps one line for it. `RoadmapTests` holds this file, the list of the graph library and the roadmap to these rules.
 
-The next free number is T100.
+The next free number is T101.
+
+- [ ] <a id="t100"></a>**T100. Examine a tracker percentage outside 0 to 100 that comes from a file** *(2026-12-04, from the work on T096)*
+
+  The grid of the trackers takes only 0 to 100 (`NumericIntUpDown` with `Minimum` 0 and `Maximum` 100 in `DataGridProgressTrackingColumn`). The other inputs have no such limit:
+  - The import of a workbook reads each cell of a tracker as a whole number, and it keeps each value above 0 (`XlsxScenarioFileImporter`, `row.IntAt(columnIndex) ?? 0` and `if (percentageComplete > 0)`). It does not look at a maximum.
+  - `ActivityTrackerModel.PercentageComplete` is an `int` with no check. The schema of the project file (`docs/zpp.schema.json`) gives `"type": "integer"` with no minimum and no maximum, and `PlanCheck` does not read the trackers. The server loads a project file in the same way.
+
+  The schedule uses the value as it is. `ResourceSchedulingService` keeps the highest percentage of each activity up to each day, from 0 (`runningWorkingProgress = tracker.PercentageComplete`). Then it adds `activity.Duration * (percentageCompleted / 100.0)` to the tracked progress of that day, and the same amount to each resource of the activity. Thus, by the code, a value above 100 gives more progress than the activity has, and a negative value has no effect there. Since ad09a841, `ChartHelper.CalculateChartTrackedProgressXValue` keeps the value between 0 and 100 for the mark of the tracked progress on a Gantt bar. Nobody examined the effect on the figures and the charts, for a value above 100 or for a negative value.
+
+  Decide whether the application refuses such a value at the import and at the load, or limits it where the code reads it. Use one rule for the workbook, the project file and the API.
 
 - [ ] <a id="t099"></a>**T099. Let the user set the time between two recovery copies** *(2026-12-04, from the decision of the maintainer on the question that T064 left)*
 
