@@ -506,24 +506,24 @@ namespace Zametek.Graphs.Avalonia
             switch (brush)
             {
                 case IRadialGradientBrush radial:
-                {
-                    Point centre = radial.Center.ToPixels(size);
-                    var origin = new SKPoint(rect.Left + (float)centre.X, rect.Top + (float)centre.Y);
-                    float radius = RadialRadius(radial, size);
-                    if (radius <= 0.0f)
                     {
-                        return null;
+                        Point centre = radial.Center.ToPixels(size);
+                        var origin = new SKPoint(rect.Left + (float)centre.X, rect.Top + (float)centre.Y);
+                        float radius = RadialRadius(radial, size);
+                        if (radius <= 0.0f)
+                        {
+                            return null;
+                        }
+                        return SKShader.CreateRadialGradient(origin, radius, colors, positions, tileMode);
                     }
-                    return SKShader.CreateRadialGradient(origin, radius, colors, positions, tileMode);
-                }
                 case ILinearGradientBrush linear:
-                {
-                    Point startRel = linear.StartPoint.ToPixels(size);
-                    Point endRel = linear.EndPoint.ToPixels(size);
-                    var start = new SKPoint(rect.Left + (float)startRel.X, rect.Top + (float)startRel.Y);
-                    var end = new SKPoint(rect.Left + (float)endRel.X, rect.Top + (float)endRel.Y);
-                    return SKShader.CreateLinearGradient(start, end, colors, positions, tileMode);
-                }
+                    {
+                        Point startRel = linear.StartPoint.ToPixels(size);
+                        Point endRel = linear.EndPoint.ToPixels(size);
+                        var start = new SKPoint(rect.Left + (float)startRel.X, rect.Top + (float)startRel.Y);
+                        var end = new SKPoint(rect.Left + (float)endRel.X, rect.Top + (float)endRel.Y);
+                        return SKShader.CreateLinearGradient(start, end, colors, positions, tileMode);
+                    }
                 default:
                     return null;
             }

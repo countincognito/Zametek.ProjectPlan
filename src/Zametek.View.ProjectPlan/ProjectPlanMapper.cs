@@ -1,4 +1,4 @@
-﻿using Avalonia.Platform.Storage;
+using Avalonia.Platform.Storage;
 using Riok.Mapperly.Abstractions;
 using System.Collections.Generic;
 using Zametek.ViewModel.ProjectPlan;

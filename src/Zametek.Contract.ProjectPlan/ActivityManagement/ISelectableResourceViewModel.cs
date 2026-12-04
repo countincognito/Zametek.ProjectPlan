@@ -1,4 +1,4 @@
-﻿namespace Zametek.Contract.ProjectPlan
+namespace Zametek.Contract.ProjectPlan
 {
     public interface ISelectableResourceViewModel
     {

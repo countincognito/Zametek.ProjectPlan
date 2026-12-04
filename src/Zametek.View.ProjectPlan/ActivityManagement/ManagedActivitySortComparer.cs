@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Zametek.Contract.ProjectPlan;
 
 namespace Zametek.View.ProjectPlan

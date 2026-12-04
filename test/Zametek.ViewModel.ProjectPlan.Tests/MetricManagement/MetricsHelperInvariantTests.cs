@@ -132,7 +132,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         [Theory]
         [InlineData(80.0, 100.0, 0.2)]
         [InlineData(50.0, 100.0, 0.5)]
-        [InlineData(0.0,  100.0, 1.0)]   // zero cost => abs = billing => margin = 1
+        [InlineData(0.0, 100.0, 1.0)]   // zero cost => abs = billing => margin = 1
         [InlineData(100.0, 100.0, 0.0)]
         public void CalculateMargin_SatisfiesBillingMinusCostOverBillingFormula(double cost, double billing, double expected)
         {
@@ -166,7 +166,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
                 new ActivityModel { Id = 2, TotalSlack = higherSlack },
             ];
 
-            double? riskLower  = MetricsHelper.CalculateActivityRisk(lowerSet);
+            double? riskLower = MetricsHelper.CalculateActivityRisk(lowerSet);
             double? riskHigher = MetricsHelper.CalculateActivityRisk(higherSet);
 
             riskLower.ShouldNotBeNull();

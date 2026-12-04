@@ -23,7 +23,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateOnly_IsBeforeOrOn_When_Before_Returns_True()
         {
             var earlier = new DateOnly(2025, 6, 9);
-            var later   = new DateOnly(2025, 6, 10);
+            var later = new DateOnly(2025, 6, 10);
             earlier.IsBeforeOrOn(later).ShouldBeTrue();
         }
 
@@ -31,7 +31,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateOnly_IsBeforeOrOn_When_After_Returns_False()
         {
             var earlier = new DateOnly(2025, 6, 9);
-            var later   = new DateOnly(2025, 6, 10);
+            var later = new DateOnly(2025, 6, 10);
             later.IsBeforeOrOn(earlier).ShouldBeFalse();
         }
 
@@ -50,7 +50,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateOnly_IsAfterOrOn_When_After_Returns_True()
         {
             var earlier = new DateOnly(2025, 6, 9);
-            var later   = new DateOnly(2025, 6, 10);
+            var later = new DateOnly(2025, 6, 10);
             later.IsAfterOrOn(earlier).ShouldBeTrue();
         }
 
@@ -58,7 +58,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateOnly_IsAfterOrOn_When_Before_Returns_False()
         {
             var earlier = new DateOnly(2025, 6, 9);
-            var later   = new DateOnly(2025, 6, 10);
+            var later = new DateOnly(2025, 6, 10);
             earlier.IsAfterOrOn(later).ShouldBeFalse();
         }
 
@@ -77,7 +77,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateTime_IsBeforeOrOn_When_Before_Returns_True()
         {
             var earlier = new DateTime(2025, 6, 10, 11, 59, 59);
-            var later   = new DateTime(2025, 6, 10, 12, 0, 0);
+            var later = new DateTime(2025, 6, 10, 12, 0, 0);
             earlier.IsBeforeOrOn(later).ShouldBeTrue();
         }
 
@@ -85,7 +85,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateTime_IsBeforeOrOn_When_After_Returns_False()
         {
             var earlier = new DateTime(2025, 6, 10, 11, 59, 59);
-            var later   = new DateTime(2025, 6, 10, 12, 0, 0);
+            var later = new DateTime(2025, 6, 10, 12, 0, 0);
             later.IsBeforeOrOn(earlier).ShouldBeFalse();
         }
 
@@ -104,7 +104,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateTime_IsAfterOrOn_When_After_Returns_True()
         {
             var earlier = new DateTime(2025, 6, 10, 11, 0, 0);
-            var later   = new DateTime(2025, 6, 10, 12, 0, 0);
+            var later = new DateTime(2025, 6, 10, 12, 0, 0);
             later.IsAfterOrOn(earlier).ShouldBeTrue();
         }
 
@@ -112,7 +112,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateTime_IsAfterOrOn_When_Before_Returns_False()
         {
             var earlier = new DateTime(2025, 6, 10, 11, 0, 0);
-            var later   = new DateTime(2025, 6, 10, 12, 0, 0);
+            var later = new DateTime(2025, 6, 10, 12, 0, 0);
             earlier.IsAfterOrOn(later).ShouldBeFalse();
         }
 
@@ -124,7 +124,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateTimeOffset_IsBefore_When_Before_Returns_True()
         {
             var earlier = new DateTimeOffset(2025, 6, 10, 0, 0, 0, TimeSpan.Zero);
-            var later   = new DateTimeOffset(2025, 6, 11, 0, 0, 0, TimeSpan.Zero);
+            var later = new DateTimeOffset(2025, 6, 11, 0, 0, 0, TimeSpan.Zero);
             earlier.IsBefore(later).ShouldBeTrue();
         }
 
@@ -139,7 +139,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateTimeOffset_IsBefore_When_After_Returns_False()
         {
             var earlier = new DateTimeOffset(2025, 6, 10, 0, 0, 0, TimeSpan.Zero);
-            var later   = new DateTimeOffset(2025, 6, 11, 0, 0, 0, TimeSpan.Zero);
+            var later = new DateTimeOffset(2025, 6, 11, 0, 0, 0, TimeSpan.Zero);
             later.IsBefore(earlier).ShouldBeFalse();
         }
 
@@ -151,7 +151,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateTimeOffset_IsAfter_When_After_Returns_True()
         {
             var earlier = new DateTimeOffset(2025, 6, 10, 0, 0, 0, TimeSpan.Zero);
-            var later   = new DateTimeOffset(2025, 6, 11, 0, 0, 0, TimeSpan.Zero);
+            var later = new DateTimeOffset(2025, 6, 11, 0, 0, 0, TimeSpan.Zero);
             later.IsAfter(earlier).ShouldBeTrue();
         }
 
@@ -166,7 +166,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateTimeOffset_IsAfter_When_Before_Returns_False()
         {
             var earlier = new DateTimeOffset(2025, 6, 10, 0, 0, 0, TimeSpan.Zero);
-            var later   = new DateTimeOffset(2025, 6, 11, 0, 0, 0, TimeSpan.Zero);
+            var later = new DateTimeOffset(2025, 6, 11, 0, 0, 0, TimeSpan.Zero);
             earlier.IsAfter(later).ShouldBeFalse();
         }
 
@@ -185,7 +185,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateTimeOffset_IsAfterOrOn_When_After_Returns_True()
         {
             var earlier = new DateTimeOffset(2025, 6, 10, 0, 0, 0, TimeSpan.Zero);
-            var later   = new DateTimeOffset(2025, 6, 11, 0, 0, 0, TimeSpan.Zero);
+            var later = new DateTimeOffset(2025, 6, 11, 0, 0, 0, TimeSpan.Zero);
             later.IsAfterOrOn(earlier).ShouldBeTrue();
         }
 
@@ -193,7 +193,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DateTimeOffset_IsAfterOrOn_When_Before_Returns_False()
         {
             var earlier = new DateTimeOffset(2025, 6, 10, 0, 0, 0, TimeSpan.Zero);
-            var later   = new DateTimeOffset(2025, 6, 11, 0, 0, 0, TimeSpan.Zero);
+            var later = new DateTimeOffset(2025, 6, 11, 0, 0, 0, TimeSpan.Zero);
             earlier.IsAfterOrOn(later).ShouldBeFalse();
         }
 

@@ -1,4 +1,4 @@
-﻿using ReactiveUI;
+using ReactiveUI;
 using System.Threading;
 using System.Windows.Input;
 using Zametek.ViewModel.ProjectPlan;

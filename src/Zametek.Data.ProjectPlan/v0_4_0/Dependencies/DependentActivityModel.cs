@@ -1,4 +1,4 @@
-﻿namespace Zametek.Data.ProjectPlan.v0_4_0
+namespace Zametek.Data.ProjectPlan.v0_4_0
 {
     [Serializable]
     public record DependentActivityModel

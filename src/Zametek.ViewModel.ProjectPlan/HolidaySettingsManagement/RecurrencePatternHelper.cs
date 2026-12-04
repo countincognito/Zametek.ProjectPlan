@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Zametek.Common.ProjectPlan;
 
 namespace Zametek.ViewModel.ProjectPlan

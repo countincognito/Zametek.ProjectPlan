@@ -68,7 +68,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         {
             var calc = CreateCalculator(NonWorkingDayMode.None);
             var projectStart = Local(2025, 6, 10);
-            var beforeStart  = Local(2025, 1, 1); // way before project start
+            var beforeStart = Local(2025, 1, 1); // way before project start
 
             (int? days, DateTimeOffset? dto) = calc.CalculateTimeAndDateTime(projectStart, (DateTimeOffset?)beforeStart);
 
@@ -83,7 +83,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         {
             var calc = CreateCalculator(NonWorkingDayMode.None);
             var projectStart = Local(2025, 6, 1);
-            var input        = Local(2025, 6, 11); // 10 calendar days later
+            var input = Local(2025, 6, 11); // 10 calendar days later
 
             (int? days, DateTimeOffset? dto) = calc.CalculateTimeAndDateTime(projectStart, (DateTimeOffset?)input);
 
@@ -99,7 +99,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void DisplayEarliestStartDate_Default_Returns_EarliestStart_Unchanged()
         {
             var calc = CreateCalculator(NonWorkingDayMode.None, DateTimeDisplayMode.Default);
-            var projectStart  = Local(2025, 6, 1);
+            var projectStart = Local(2025, 6, 1);
             var earliestStart = Local(2025, 6, 5);
 
             DateTimeOffset result = calc.DisplayEarliestStartDate(projectStart, earliestStart, duration: 5);
@@ -109,8 +109,8 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         [Fact]
         public void DisplayFinishDate_Default_Returns_FinishDate_Unchanged()
         {
-            var calc   = CreateCalculator(NonWorkingDayMode.None, DateTimeDisplayMode.Default);
-            var start  = Local(2025, 6, 1);
+            var calc = CreateCalculator(NonWorkingDayMode.None, DateTimeDisplayMode.Default);
+            var start = Local(2025, 6, 1);
             var finish = Local(2025, 6, 10);
 
             DateTimeOffset result = calc.DisplayFinishDate(start, finish, duration: 5);
@@ -120,9 +120,9 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         [Fact]
         public void DisplayLatestStartDate_Default_Returns_LatestStart_Unchanged()
         {
-            var calc         = CreateCalculator(NonWorkingDayMode.None, DateTimeDisplayMode.Default);
+            var calc = CreateCalculator(NonWorkingDayMode.None, DateTimeDisplayMode.Default);
             var earliestStart = Local(2025, 6, 1);
-            var latestStart   = Local(2025, 6, 5);
+            var latestStart = Local(2025, 6, 5);
 
             DateTimeOffset result = calc.DisplayLatestStartDate(earliestStart, latestStart, duration: 3);
             result.Date.ShouldBe(latestStart.Date);
@@ -135,8 +135,8 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         [Fact]
         public void MaximumLatestFinishDateIn_Default_Returns_MaxLatestFinish_Unchanged()
         {
-            var calc           = CreateCalculator(NonWorkingDayMode.None, DateTimeDisplayMode.Default);
-            var start          = Local(2025, 6, 1);
+            var calc = CreateCalculator(NonWorkingDayMode.None, DateTimeDisplayMode.Default);
+            var start = Local(2025, 6, 1);
             var maxLatestFinish = Local(2025, 6, 30);
 
             DateTimeOffset result = calc.MaximumLatestFinishDateIn(start, maxLatestFinish, duration: 5);
@@ -146,8 +146,8 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         [Fact]
         public void MaximumLatestFinishDateOut_Default_Returns_MaxLatestFinish_Unchanged()
         {
-            var calc           = CreateCalculator(NonWorkingDayMode.None, DateTimeDisplayMode.Default);
-            var start          = Local(2025, 6, 1);
+            var calc = CreateCalculator(NonWorkingDayMode.None, DateTimeDisplayMode.Default);
+            var start = Local(2025, 6, 1);
             var maxLatestFinish = Local(2025, 6, 30);
 
             DateTimeOffset result = calc.MaximumLatestFinishDateOut(start, maxLatestFinish, duration: 5);
@@ -161,7 +161,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         [Fact]
         public void AddDays_Weekends_TenWorkingDays_SkipsTwoWeekends()
         {
-            var calc   = CreateCalculator(NonWorkingDayMode.Weekends);
+            var calc = CreateCalculator(NonWorkingDayMode.Weekends);
             var monday = Local(2025, 6, 2); // Mon 2 Jun 2025
 
             // 10 working days = 2 full working weeks = Mon 16 Jun 2025
@@ -182,7 +182,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         {
             // When starting on a Saturday, adding 1 working day should
             // produce Monday (not Saturday+1=Sunday, and not Saturday itself).
-            var calc     = CreateCalculator(NonWorkingDayMode.Weekends);
+            var calc = CreateCalculator(NonWorkingDayMode.Weekends);
             var saturday = Local(2025, 6, 7); // Saturday
 
             // Adding 0 working days from a Saturday: Saturday stays Saturday
@@ -238,7 +238,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             var calc = new DateTimeCalculator(TimeProvider.System);
             DateTimeOffset before = DateTimeOffset.Now.AddSeconds(-5);
             DateTimeOffset result = calc.GetLocalNow();
-            DateTimeOffset after  = DateTimeOffset.Now.AddSeconds(5);
+            DateTimeOffset after = DateTimeOffset.Now.AddSeconds(5);
 
             result.ShouldBeGreaterThanOrEqualTo(before);
             result.ShouldBeLessThanOrEqualTo(after);

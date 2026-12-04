@@ -1,4 +1,4 @@
-﻿using Riok.Mapperly.Abstractions;
+using Riok.Mapperly.Abstractions;
 using Zametek.Common.ProjectPlan;
 
 namespace Zametek.Data.ProjectPlan

@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 
 namespace Zametek.Data.ProjectPlan.v0_3_0
 {
