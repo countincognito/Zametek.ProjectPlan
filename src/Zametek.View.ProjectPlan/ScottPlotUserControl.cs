@@ -100,6 +100,7 @@ namespace Zametek.View.ProjectPlan
 
             var avaPlot = new AvaPlot();
             ClearBuiltInContextMenu(avaPlot);
+            EndDragsAtLostCapture(avaPlot);
 
             if (plot is not null)
             {
@@ -125,6 +126,37 @@ namespace Zametek.View.ProjectPlan
             {
                 avaPlot.UserInputProcessor.UserActionResponses.Remove(contextMenuAction);
             }
+        }
+
+        // A drag of ScottPlot 5.1.59 (a pan, a zoom, a zoom rectangle) ends only when the button is released. The AvaPlot takes
+        // the capture of the pointer at the press and gives it back at the release, but it does nothing when it loses the
+        // capture with no release, for example with Alt+Tab during a drag. The drag then stayed open, and each later move with
+        // no button down panned or zoomed the chart (T084). Now a lost capture with no release ends each drag: ResetState
+        // clears the drag of each response, the chart stays where the drag put it, and the zoom rectangle goes. Refresh draws
+        // the chart again with no rectangle.
+        // A release also ends the capture, after ScottPlot has ended the drag. Then there is no drag to end, and nothing is
+        // done here: ResetState is only for a drag that can still be open. Do not use UserInputProcessor.Reset: it puts back
+        // the default responses, and with them the context menu that ClearBuiltInContextMenu removed.
+        private static void EndDragsAtLostCapture(AvaPlot avaPlot)
+        {
+            bool isButtonDown = false;
+
+            // Tunnel handlers, which run before the AvaPlot gets the event. A press that a parent handles (the Shift drag of
+            // the Gantt chart) does not get to the AvaPlot, and so it does not start a drag of ScottPlot.
+            avaPlot.AddHandler(PointerPressedEvent, (_, _) => isButtonDown = true, RoutingStrategies.Tunnel);
+            avaPlot.AddHandler(PointerReleasedEvent, (_, _) => isButtonDown = false, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+            avaPlot.PointerCaptureLost += (_, _) =>
+            {
+                if (!isButtonDown)
+                {
+                    return;
+                }
+
+                isButtonDown = false;
+                UserInputProcessor.ResetState(avaPlot);
+                avaPlot.Refresh();
+            };
         }
 
         private void PlotContainer_PointerPressed(

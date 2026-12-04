@@ -119,14 +119,6 @@ The next free number is T100.
 
   Show the note on the chart and in its image when the chart does not show a part. Show no note when the chart shows all the parts, or when "Show Hidden" is on.
 
-- [ ] <a id="t084"></a>**T084. Stop the pan of the Gantt chart when the window loses the pointer capture** *(2026-11-28, from the release checks of 0.11.0-beta.3 in the built application)*
-
-  A left drag with no Shift pans the Gantt chart, with the pan of ScottPlot and not a drag of the application. The check took the capture away during such a pan. Then a move with no button down continued to pan the chart, until the next release. Only the view changes, and the plan does not change. The drag with Shift, which changes a duration, is correct: `Gantt_PointerCaptureLost` puts the bar back.
-
-  The check sent window messages (`WM_LBUTTONDOWN` and `WM_MOUSEMOVE`) to the Release x64 build of 34ef6823, and `WM_CANCELMODE` took the capture away. Nobody did this with a real mouse and a real Alt+Tab. Nobody checked an older version or the other charts of ScottPlot.
-
-  Find the cause in ScottPlot 5.1.59. Then stop the pan when the chart loses the capture, or report the cause to ScottPlot.
-
 - [ ] <a id="t083"></a>**T083. Read a project file one time** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   `ProjectFileOpen` reads the stream into a string, and it parses the string into a `JObject`. Then it writes the tree to a second string, with indents, and it reads that string into the model of its version. Each step of the upgrade makes one more model. `PlanCheck` runs after all of this. `SettingServiceBase` reads the settings in the same way.
