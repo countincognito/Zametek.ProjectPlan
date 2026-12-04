@@ -113,12 +113,6 @@ The next free number is T100.
 
   *(2026-12-03)* The maintainer decided to do this in steps. Step 1 is one selection that all the views share. Step 2 is the colors of the predecessors and the successors. The mark of the activity under the pointer waits until the two steps are in use. Discuss the user experience with the maintainer before the work.
 
-- [ ] <a id="t086"></a>**T086. Say on a chart that it does not show hidden parts** *(2026-11-25, from the review of the branch)*
-
-  Since 0.11.0-beta.3, a plan can hide an activity, a resource or a work stream from the Gantt chart and the resource chart (`IsHiddenFromCharts`). A chart that does not show a part does not say so. Thus, the resource chart can then give a smaller headcount than the metrics, and an exported or copied image does not tell its reader. The user decided to add a note "filtered" after 0.11.0-beta.3.
-
-  Show the note on the chart and in its image when the chart does not show a part. Show no note when the chart shows all the parts, or when "Show Hidden" is on.
-
 - [ ] <a id="t083"></a>**T083. Read a project file one time** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   `ProjectFileOpen` reads the stream into a string, and it parses the string into a `JObject`. Then it writes the tree to a second string, with indents, and it reads that string into the model of its version. Each step of the upgrade makes one more model. `PlanCheck` runs after all of this. `SettingServiceBase` reads the settings in the same way.

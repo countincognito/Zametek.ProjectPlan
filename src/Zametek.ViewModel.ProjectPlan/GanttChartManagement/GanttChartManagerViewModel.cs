@@ -380,6 +380,10 @@ namespace Zametek.ViewModel.ProjectPlan
             var highlights = new List<IPlottable>();
             var labels = new List<string>();
 
+            // True when the build leaves out a part that the chart shows with "Show Hidden" on: then the chart says that it
+            // does not show some parts (T086). A switch that changes nothing in this chart gives no note.
+            bool leavesSomethingOut = false;
+
             // Pad out the bottom of the chart.
             bars.Add(BuildEmptyBar(maxXValue));
             labels.Add(string.Empty);
@@ -389,6 +393,10 @@ namespace Zametek.ViewModel.ProjectPlan
                 case GroupByMode.None:
                     {
                         // Add all the activities (in reverse display order).
+
+                        leavesSomethingOut |= graphCompilation
+                            .DependentActivities
+                            .Any(x => !x.IsDummy && hidden.IsActivityHidden(x.Id));
 
                         IOrderedEnumerable<IDependentActivity> orderedActivities = graphCompilation
                             .DependentActivities
@@ -490,6 +498,11 @@ namespace Zametek.ViewModel.ProjectPlan
                 case GroupByMode.Resource:
                     {
                         // Find all the resource series with at least 1 scheduled activity, but those of the hidden resources.
+
+                        leavesSomethingOut |= resourceSeriesSet.Combined
+                            .Any(x => x.ResourceSchedule.ScheduledActivities.Count != 0
+                                && (hidden.IsResourceHidden(x.ResourceSchedule.Resource.Id)
+                                    || x.ResourceSchedule.ScheduledActivities.Any(y => hidden.IsActivityHidden(y.Id))));
 
                         IEnumerable<ResourceSeriesModel> scheduledResourceSeriesSet = resourceSeriesSet.Combined
                             .Where(x => x.ResourceSchedule.ScheduledActivities.Count != 0
@@ -681,9 +694,14 @@ namespace Zametek.ViewModel.ProjectPlan
 
                         foreach (IDependentActivity activity in orderedActivities)
                         {
-                            if (!scheduledActivityLookup.ContainsKey(activity.Id)
-                                || hidden.IsActivityHidden(activity.Id))
+                            if (!scheduledActivityLookup.ContainsKey(activity.Id))
                             {
+                                continue;
+                            }
+
+                            if (hidden.IsActivityHidden(activity.Id))
+                            {
+                                leavesSomethingOut = true;
                                 continue;
                             }
 
@@ -704,6 +722,7 @@ namespace Zametek.ViewModel.ProjectPlan
                             {
                                 if (hidden.IsWorkStreamHidden(workStreamId))
                                 {
+                                    leavesSomethingOut = true;
                                     continue;
                                 }
 
@@ -945,6 +964,10 @@ namespace Zametek.ViewModel.ProjectPlan
 
             if (showMilestones)
             {
+                leavesSomethingOut |= graphCompilation
+                    .DependentActivities
+                    .Any(x => x.Duration == 0 && hidden.IsActivityHidden(x.Id));
+
                 List<IDependentActivity> milestones = [.. graphCompilation
                     .DependentActivities
                     .OrderBy(x => x.EarliestStartTime)
@@ -988,6 +1011,11 @@ namespace Zametek.ViewModel.ProjectPlan
             BuildResourceChartYAxis(plotModel, labels);
 
             plotModel.Axes.AutoScale();
+
+            if (leavesSomethingOut)
+            {
+                plotModel.ShowFilteredNote();
+            }
 
             return plotModel.SetBaseTheme(baseTheme);
         }

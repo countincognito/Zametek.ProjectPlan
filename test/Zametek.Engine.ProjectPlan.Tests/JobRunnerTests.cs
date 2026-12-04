@@ -609,6 +609,53 @@ namespace Zametek.Engine.ProjectPlan.Tests
         }
 
         [Fact]
+        public async Task RunAsync_Given_AnActivityThatIsHiddenFromTheCharts_Then_TheImagesOfTheChartsSayThatTheyDoNotShowIt()
+        {
+            // The note of T086 is in the image itself: zpp and the server write it too. With "Show Hidden" on, or with no
+            // hidden part, an image has no note.
+            await using ServiceProvider services = BuildServices();
+            string note = Resource.ProjectPlan.Labels.Label_FilteredChartNote;
+
+            async Task<(string Gantt, string Resources)> ChartsAsync(bool hide, bool showHidden)
+            {
+                JObject plan = JObject.Parse(await File.ReadAllTextAsync(AssetPath(@"estimated.zpp")));
+                string current = (string)plan[@"Current"]!;
+                JToken scenario = plan[@"Files"]!.Single(x => (string)x[@"NodeId"]! == current)[@"Scenario"]!;
+                scenario[@"DependentActivities"]!
+                    .Single(x => (string)x[@"Activity"]![@"Name"]! == @"Docs")[@"Activity"]![@"IsHiddenFromCharts"] = hide;
+                JObject displaySettings = (JObject?)scenario[@"DisplaySettings"] ?? throw new InvalidOperationException(@"No display settings.");
+                displaySettings[@"GanttChartShowHidden"] = showHidden;
+                displaySettings[@"ResourceChartShowHidden"] = showHidden;
+                await using var input = new MemoryStream(Encoding.UTF8.GetBytes(plan.ToString()));
+                var sink = new MemoryJobSink();
+
+                JobResult result = await services.GetRequiredService<JobRunner>().RunAsync(
+                    new JobRequest
+                    {
+                        Input = input,
+                        GanttChart = new ChartOutputRequest(ChartImageFormat.Svg, 800, 600),
+                        ResourceChart = new ChartOutputRequest(ChartImageFormat.Svg, 800, 600),
+                    },
+                    sink);
+
+                result.Status.ShouldBe(JobStatus.Succeeded);
+                return (Encoding.UTF8.GetString(sink[JobOutput.GanttChart]), Encoding.UTF8.GetString(sink[JobOutput.ResourceChart]));
+            }
+
+            (string gantt, string resources) = await ChartsAsync(hide: false, showHidden: false);
+            gantt.ShouldNotContain(note);
+            resources.ShouldNotContain(note);
+
+            (gantt, resources) = await ChartsAsync(hide: true, showHidden: false);
+            gantt.ShouldContain(note);
+            resources.ShouldContain(note);
+
+            (gantt, resources) = await ChartsAsync(hide: true, showHidden: true);
+            gantt.ShouldNotContain(note);
+            resources.ShouldNotContain(note);
+        }
+
+        [Fact]
         public async Task RunAsync_Given_BrokenPlan_Then_ReportsCompilationErrorsAndProducesNothing()
         {
             await using ServiceProvider services = BuildServices();

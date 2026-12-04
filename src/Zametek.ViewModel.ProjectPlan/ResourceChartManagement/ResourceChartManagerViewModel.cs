@@ -275,9 +275,15 @@ namespace Zametek.ViewModel.ProjectPlan
 
             // A hidden resource has no series, and nor has a resource whose activities are all hidden (see IsSeriesHidden).
             // When the chart has no series, it keeps its frame and the whole project on its time axis (see below).
-            List<ResourceSeriesModel> resourceSeries = [.. scheduleFunction(resourceSeriesSet)
+            List<ResourceSeriesModel> allResourceSeries = scheduleFunction(resourceSeriesSet);
+            List<ResourceSeriesModel> resourceSeries = [.. allResourceSeries
                 .Where(x => !hidden.IsSeriesHidden(x, allocationMode))
                 .OrderBy(x => x.DisplayOrder)];
+
+            // True when the build leaves out a part that the chart shows with "Show Hidden" on: a series, the days of a hidden
+            // activity, or the line of a hidden milestone. Then the chart says that it does not show some parts (T086). A
+            // switch that changes nothing in this chart gives no note.
+            bool leavesSomethingOut = resourceSeries.Count < allResourceSeries.Count;
             int finishTime = resourceSeriesSet.ResourceSchedules.Select(x => x.FinishTime).DefaultIfEmpty().Max();
 
             BuildResourceChartXAxis(plotModel, dateTimeCalculator, finishTime, showDates, projectStart);
@@ -311,7 +317,9 @@ namespace Zametek.ViewModel.ProjectPlan
 
                         // A copy, with no day of a hidden activity: the lists of the series are those of the Gantt chart,
                         // the metrics and the exports too.
-                        List<bool> allocation = hidden.VisibleAllocation(series, allocationMode, allocationFunction(series.ResourceSchedule));
+                        List<bool> wholeAllocation = allocationFunction(series.ResourceSchedule);
+                        List<bool> allocation = hidden.VisibleAllocation(series, allocationMode, wholeAllocation);
+                        leavesSomethingOut |= !allocation.SequenceEqual(wholeAllocation);
 
                         IList<double> xs = [];
                         IList<double> ys = [];
@@ -446,6 +454,10 @@ namespace Zametek.ViewModel.ProjectPlan
 
             if (showMilestones)
             {
+                leavesSomethingOut |= graphCompilation
+                    .DependentActivities
+                    .Any(x => x.Duration == 0 && hidden.IsActivityHidden(x.Id));
+
                 List<IDependentActivity> milestones = [.. graphCompilation
                     .DependentActivities
                     .OrderBy(x => x.EarliestStartTime)
@@ -493,6 +505,11 @@ namespace Zametek.ViewModel.ProjectPlan
                 [.. ticks.Select(x => x.ToString(CultureInfo.InvariantCulture))]);
 
             plotModel.Axes.AutoScale();
+
+            if (leavesSomethingOut)
+            {
+                plotModel.ShowFilteredNote();
+            }
 
             return plotModel.SetBaseTheme(baseTheme);
         }

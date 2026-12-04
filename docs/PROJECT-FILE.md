@@ -101,6 +101,8 @@ The resource chart shows no series for a hidden resource. On the series of anoth
 
 `GanttChartShowHidden` and `ResourceChartShowHidden` in the `DisplaySettings` of a scenario make each chart show all the parts. `zpp` has no option for them, as for the other settings of a chart. The file gives them, and the images of `zpp` and `zpp serve` follow them.
 
+When a chart does not show one or more parts, a line above its data area says "Filtered: hidden parts are not shown". The images of the chart have this line too: an export, a copy, and the images of `zpp` and `zpp serve`. A switch that removes nothing from a chart adds no line to that chart. For example, a hidden milestone removes an arrow only when "Show Milestones" is on. When "Show Hidden" of a chart is on, the chart has no line.
+
 The export of a workbook has the column `IsHiddenFromCharts` on the sheets "Activities", "Resources" and "Work Streams". An import of a workbook with no such column hides nothing. The workbook has no column for `GanttChartShowHidden` and `ResourceChartShowHidden`, because it holds no other setting of a chart.
 
 ## Times and constraints

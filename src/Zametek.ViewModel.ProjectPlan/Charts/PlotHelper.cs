@@ -22,6 +22,21 @@ namespace Zametek.ViewModel.ProjectPlan
             };
         }
 
+        /// <summary>
+        /// Says on the chart that it does not show some parts of the plan (T086). The note is the title of the plot: a line
+        /// above the data area, in the image too, in the size and the weight of the titles of the axes. ScottPlot puts the
+        /// title in the middle of the data area. SetTheme gives it the colour of the titles of the axes (Axes.Color).
+        /// </summary>
+        public static Plot ShowFilteredNote(this Plot plotModel)
+        {
+            ArgumentNullException.ThrowIfNull(plotModel);
+            plotModel.Axes.Title.Label.Text = Resource.ProjectPlan.Labels.Label_FilteredChartNote;
+            plotModel.Axes.Title.Label.FontSize = FontSize;
+            plotModel.Axes.Title.Label.Bold = false;
+            plotModel.Axes.Title.IsVisible = true;
+            return plotModel;
+        }
+
         public static Plot SetLightTheme(this Plot plotModel) =>
             plotModel.SetTheme(
                 ColorHelper.ScottPlotLightThemeForegroundColor,
