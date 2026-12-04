@@ -36,5 +36,9 @@ namespace Zametek.Common.ProjectPlan
         // Whether the application writes a recovery copy of a plan with changes, at an interval. A settings file
         // from before this setting has no word of it, and so the copies are on.
         public bool KeepRecoveryCopy { get; init; } = true;
+
+        // The place, the size and the state of the main window of the desktop at its last close. Null when nothing is
+        // saved: a first start, or a settings file from before this setting. The start is then as before this setting.
+        public WindowPlacementModel? MainWindowPlacement { get; init; }
     }
 }

@@ -1,4 +1,5 @@
 using Shouldly;
+using System.Linq;
 using Xunit;
 using Zametek.Common.ProjectPlan;
 
@@ -110,6 +111,71 @@ namespace Zametek.Data.ProjectPlan.Tests
             stored.KeepRecoveryCopy.ShouldBeTrue();
             mapper.FromV0_6_1ToCurrent(stored).KeepRecoveryCopy.ShouldBeTrue();
             mapper.FromV0_6_0ToCurrent(new v0_6_0.AppSettingsModel()).KeepRecoveryCopy.ShouldBeTrue();
+        }
+
+        // The place of the main window came after v0.6.1 was released, as a member that can be null. Null means that
+        // nothing is saved.
+        [Fact]
+        public void VersionMapper_Given_AMainWindowPlacement_When_RoundTrippedThrough_v0_6_1_Then_ItStays()
+        {
+            var mapper = new VersionMapper();
+            var placement = new WindowPlacementModel { X = -1500, Y = 100, Width = 1280.5, Height = 800.25, IsMaximized = true };
+            var current = new AppSettingsModel { Version = Versions.v0_6_1, MainWindowPlacement = placement };
+
+            v0_6_1.AppSettingsModel stored = mapper.FromCurrentToV0_6_1(current);
+
+            stored.MainWindowPlacement.ShouldBe(new v0_6_1.WindowPlacementModel { X = -1500, Y = 100, Width = 1280.5, Height = 800.25, IsMaximized = true });
+            mapper.FromV0_6_1ToCurrent(stored).MainWindowPlacement.ShouldBe(placement);
+        }
+
+        [Fact]
+        public void VersionMapper_Given_NoMainWindowPlacement_When_RoundTrippedThrough_v0_6_1_Then_ItStaysNull()
+        {
+            var mapper = new VersionMapper();
+            var current = new AppSettingsModel { Version = Versions.v0_6_1 };
+
+            v0_6_1.AppSettingsModel stored = mapper.FromCurrentToV0_6_1(current);
+
+            stored.MainWindowPlacement.ShouldBeNull();
+            mapper.FromV0_6_1ToCurrent(stored).MainWindowPlacement.ShouldBeNull();
+        }
+
+        [Fact]
+        public void VersionMapper_Given_ASettingsFileFromBeforeTheMainWindowPlacement_Then_NothingIsSaved()
+        {
+            var mapper = new VersionMapper();
+            v0_6_1.AppSettingsModel stored = Newtonsoft.Json.JsonConvert.DeserializeObject<v0_6_1.AppSettingsModel>(@"{ ""SelectedTheme"": ""Dark"", ""KeepRecoveryCopy"": false }")!;
+
+            stored.MainWindowPlacement.ShouldBeNull();
+            mapper.FromV0_6_1ToCurrent(stored).MainWindowPlacement.ShouldBeNull();
+            mapper.FromV0_6_0ToCurrent(new v0_6_0.AppSettingsModel()).MainWindowPlacement.ShouldBeNull();
+        }
+
+        // The JSON that the desktop writes (the serializer settings of its SettingService): the value is an object with five
+        // members, and a null value writes nothing, as in a file from before the setting.
+        [Fact]
+        public void Json_Given_TheSettingsOfTheDesktop_Then_TheMainWindowPlacementIsAnObjectOrNothing()
+        {
+            var settings = new Newtonsoft.Json.JsonSerializerSettings
+            {
+                Formatting = Newtonsoft.Json.Formatting.Indented,
+                NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore,
+            };
+            var withPlacement = new v0_6_1.AppSettingsModel
+            {
+                MainWindowPlacement = new v0_6_1.WindowPlacementModel { X = 312, Y = 140, Width = 1280, Height = 800, IsMaximized = true },
+            };
+
+            Newtonsoft.Json.Linq.JObject json = Newtonsoft.Json.Linq.JObject.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(withPlacement, settings));
+            string withoutPlacement = Newtonsoft.Json.JsonConvert.SerializeObject(new v0_6_1.AppSettingsModel(), settings);
+
+            var placement = (Newtonsoft.Json.Linq.JObject)json[@"MainWindowPlacement"]!;
+            placement.Properties().Select(x => x.Name).ShouldBe([@"X", @"Y", @"Width", @"Height", @"IsMaximized"]);
+            ((double)placement[@"X"]!).ShouldBe(312.0);
+            ((double)placement[@"Height"]!).ShouldBe(800.0);
+            ((bool)placement[@"IsMaximized"]!).ShouldBeTrue();
+            withoutPlacement.ShouldNotContain(@"MainWindowPlacement");
+            Newtonsoft.Json.JsonConvert.DeserializeObject<v0_6_1.AppSettingsModel>(json.ToString())!.MainWindowPlacement.ShouldBe(withPlacement.MainWindowPlacement);
         }
     }
 }

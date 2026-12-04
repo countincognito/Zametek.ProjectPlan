@@ -28,5 +28,7 @@ namespace Zametek.Data.ProjectPlan.v0_6_1
         public int CompilationTimeoutMilliseconds { get; init; } = 5_000;
 
         public bool KeepRecoveryCopy { get; init; } = true;
+
+        public WindowPlacementModel? MainWindowPlacement { get; init; }
     }
 }

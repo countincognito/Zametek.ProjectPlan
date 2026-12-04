@@ -34,25 +34,13 @@ The next free number is T101.
 
   Nobody examined the cost of a copy each minute for a large plan. A copy writes the full project file. Nobody asked for the setting.
 
-- [ ] <a id="t095"></a>**T095. Keep the place, the size and the state of the main window** *(2026-12-02, from [issue 135](https://github.com/countincognito/Zametek.ProjectPlan/issues/135) of the repository)*
-
-  The issue asks that the application opens on the same screen, at the same place and with the same size as at its last close. This includes the maximized state of the window.
-
-  Nothing keeps these values today. `AppSettingsModel` has no such value, and `MainWindow.axaml` sets none. The checks of f08311c0 in the built application saw a different place of the main window at each start.
-
-  Keep the values at the close, and use them at the start. Use the default place when the saved place is not on a screen. A change of the monitors can cause this. Keep the size of the normal window also when the window closes maximized. The change touches the start of the application (`App.axaml.cs`) and the settings file.
-
-  Under Wayland on Linux, a program cannot set the place of its window. Nobody can do a check on macOS or on a Linux desktop here. The work is medium.
-
-  On 2026-12-02, the maintainer put this into the scope of 0.11.0-rc.1. Do it as the last change of the source code before the freeze of 0.11.0-rc.1. Nobody started it.
-
 - [ ] <a id="t094"></a>**T094. Examine the other behaviors of a grid that Dock keeps, and keep the sort of a grid** *(2026-12-02, from the fix of the scroll position of a grid)*
 
   Since the package bump 944c379e (Dock 12.1.0.6), Dock keeps the view of a tab that is not on show. Thus, at each change of tab, Xaml.Behaviors detaches the behaviors of a grid, and then attaches them again to the same grid. Since 2026-12-02, `DataGridPersistScrollBehavior` keeps the top row when it detaches. Two points remain:
 
   1. **The other behaviors of a grid.** Each change of tab also detaches and attaches `DataGridPersistLayoutBehavior`, `DataGridCommitEditBehavior` and `FadeInBehavior`. A read of the three files found no step that occurs only at the first attach and that a later attach needs. `FadeInBehavior` hides the grid at each attach and shows it at each `Loaded`. The two other behaviors add an action to a list of a singleton at each attach, and remove it at each detach. Thus, a grid that is not on show has no action in these lists:
      - `ResetDataGridModels` resets only the grids on show, and it removes the kept layout of each grid. Its only caller, `MainViewModel.ResetLayout`, also makes a new layout. A headless measurement showed a new view of the activities tab after a reset. Nobody checked if a hidden tab also gets a new view. If it does not, its grid keeps its old columns after a reset.
-     - A change of scenario commits an open cell edit only in the grids on show (`ICommitEditHandler.CommitActions`). Nobody examined if a grid keeps an open edit when it leaves the visual tree.
+     - A change of scenario commits an open cell edit only in the grids on show (`ICommitEditHandler.CommitActions`). A check in the built application on 2026-12-04, with the sample plan of two scenarios, found no open edit in a hidden grid. A change of tab commits an open text edit at once: the title gets its star, and the Gantt chart shows the new name. After a change of scenario, each scenario has its own values. One limit stays: for a number cell, the check saw only the commit of a value that did not change, because the typed characters did not go into the number editor.
   2. **The sort of a grid.** After a change of tab, the sort of a grid is gone, and the grid shows the rows in the order of `ItemsSource`. This also occurred with Dock 12.1.0. The scroll behavior then shows the item that was at the top, but in the order with no sort.
 
 - [ ] <a id="t093"></a>**T093. Give a range of probability to the forecast of the earned value** *(2026-12-02, from [issue 131](https://github.com/countincognito/Zametek.ProjectPlan/issues/131) of the repository)*

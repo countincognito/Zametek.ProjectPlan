@@ -23,11 +23,10 @@ A stage is one release, or a small number of releases with one subject. The numb
 
 ## Stage 1: 0.11.0
 
-The release candidate 0.11.0-rc.1, and then the final release. Four entries in other sections also have a part in this stage. T094 and T080 give two checks: an open cell edit in a hidden grid, and the outputs of a stopped job. The release workflow now checks CI for the commit of the tag, and the tag of 0.11.0-rc.1 is the first run of that check (T074). T020 gives the build of the packages before the tag.
+The release candidate 0.11.0-rc.1, and then the final release. Four entries in other sections also have a part in this stage. T094 and T080 give two checks: an open cell edit in a hidden grid (done on 2026-12-04), and the outputs of a stopped job. The release workflow now checks CI for the commit of the tag, and the tag of 0.11.0-rc.1 is the first run of that check (T074). T020 gives the build of the packages before the tag.
 
 **Planned**
 
-- [T095](TODO.md#t095) Keep the place, the size and the state of the main window. *Issue 135. The last change of the source before the freeze.*
 - [T073](TODO.md#t073) Make sure that the MSI does not repair itself for a second user. *A check at the install of the final release.*
 - [T043](TODO.md#t043) Install the MSI of the final 0.11.0 over a 0.11.0 pre-release. *A check at the install of the final release.*
 
@@ -37,7 +36,7 @@ Corrections from the reviews, and three small additions to the outputs. No chang
 
 **Planned**
 
-- [T094](TODO.md#t094) Examine the other behaviors of a grid that Dock keeps, and keep the sort of a grid. *The check of an open cell edit in a hidden grid is in stage 1.*
+- [T094](TODO.md#t094) Examine the other behaviors of a grid that Dock keeps, and keep the sort of a grid. *The check of an open cell edit in a hidden grid was done in stage 1, on 2026-12-04.*
 - [T079](TODO.md#t079) Do two smaller things for the desktop application.
 - [T099](TODO.md#t099) Let the user set the time between two recovery copies. *The maintainer asked for the entry on 2026-12-04.*
 - [T067](TODO.md#t067) Do three smaller things from the review of 0.11.0-beta.2.

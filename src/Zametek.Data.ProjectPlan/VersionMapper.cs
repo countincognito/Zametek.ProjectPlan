@@ -784,7 +784,8 @@ namespace Zametek.Data.ProjectPlan
 
         // The recently opened project file members and the compilation timeout are new in
         // v0.6.1: they carry no v0.6.0 representation, so they are dropped on the way down and
-        // intentionally left at their defaults on the way up.
+        // intentionally left at their defaults on the way up. The same is true of the members that
+        // came into v0.6.1 later: the recovery copies and the place of the main window.
         [MapperRequiredMapping(RequiredMappingStrategy.Target)]
         public partial v0_6_0.AppSettingsModel FromCurrentToV0_6_0(AppSettingsModel src);
         [MapperRequiredMapping(RequiredMappingStrategy.Target)]
@@ -792,6 +793,7 @@ namespace Zametek.Data.ProjectPlan
         [MapperIgnoreTarget(nameof(AppSettingsModel.RecentProjectFilePaths))]
         [MapperIgnoreTarget(nameof(AppSettingsModel.CompilationTimeoutMilliseconds))]
         [MapperIgnoreTarget(nameof(AppSettingsModel.KeepRecoveryCopy))]
+        [MapperIgnoreTarget(nameof(AppSettingsModel.MainWindowPlacement))]
         public partial AppSettingsModel FromV0_6_0ToCurrent(v0_6_0.AppSettingsModel src);
 
         [MapProperty(nameof(v0_4_4.AppSettingsModel.DefaultUseBusinessDays), nameof(v0_6_0.AppSettingsModel.DefaultNonWorkingDayMode), Use = nameof(MapUseBusinessDays))]
@@ -888,15 +890,23 @@ namespace Zametek.Data.ProjectPlan
 
         // The v0.6.1 app settings mirror the Current model 1:1 (v0.6.1 introduced its own type so
         // it can persist the recently opened project files and their display cap, and later the
-        // compilation timeout).
+        // compilation timeout, the recovery copies and the place of the main window).
         [MapperRequiredMapping(RequiredMappingStrategy.Target)]
         public partial v0_6_1.AppSettingsModel FromCurrentToV0_6_1(AppSettingsModel src);
         [MapperRequiredMapping(RequiredMappingStrategy.Target)]
         public partial AppSettingsModel FromV0_6_1ToCurrent(v0_6_1.AppSettingsModel src);
 
+        // The place of the main window has a type of its own in v0.6.1, so that a later change of
+        // the Current type cannot change the stored one. The two are the same, member for member.
+        [MapperRequiredMapping(RequiredMappingStrategy.Target)]
+        public partial v0_6_1.WindowPlacementModel FromCurrentToV0_6_1(WindowPlacementModel src);
+        [MapperRequiredMapping(RequiredMappingStrategy.Target)]
+        public partial WindowPlacementModel FromV0_6_1ToCurrent(v0_6_1.WindowPlacementModel src);
+
         // Upgrading from v0.6.0: the recently opened project file members and the compilation
         // timeout are new in v0.6.1, so they are intentionally left at their defaults (the
-        // default cap, an empty list and the default timeout).
+        // default cap, an empty list and the default timeout). The recovery copies stay on, and
+        // the place of the main window stays null (nothing saved).
         public partial v0_6_1.AppSettingsModel FromV0_6_0ToV0_6_1(v0_6_0.AppSettingsModel src);
 
 
