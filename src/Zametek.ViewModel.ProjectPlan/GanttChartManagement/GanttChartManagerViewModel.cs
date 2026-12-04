@@ -1237,11 +1237,20 @@ namespace Zametek.ViewModel.ProjectPlan
                 {
                     // Get the tracker with the highest Time value.
                     ActivityTrackerModel? lastTracker = activity.Trackers.LastOrDefault();
-                    Rectangle? rectangle = TrackerAnnotation(start, end, labelCount, lastTracker);
 
-                    if (rectangle is not null)
+                    if (lastTracker is not null)
                     {
-                        highlights.Add(rectangle);
+                        // The edge is where the completed working days end, and not a share of the width of the bar: with
+                        // dates on, the bar includes its non-working days.
+                        double edge = ChartHelper.CalculateChartTrackedProgressXValue(
+                            activity.EarliestStartTime.GetValueOrDefault(),
+                            activity.EarliestFinishTime.GetValueOrDefault(),
+                            lastTracker.PercentageComplete,
+                            showDates,
+                            projectStart,
+                            dateTimeCalculator);
+
+                        highlights.Add(TrackerAnnotation(start, edge, labelCount));
                     }
                 }
             }
@@ -1349,27 +1358,20 @@ namespace Zametek.ViewModel.ProjectPlan
             };
         }
 
-        private static Rectangle? TrackerAnnotation(
+        private static Rectangle TrackerAnnotation(
             double start,
-            double end,
-            int labelCount,
-            ActivityTrackerModel? tracker)
+            double edge,
+            int labelCount)
         {
-            if (tracker is null)
-            {
-                return null;
-            }
-
             Color strokeColor = Colors.Black;
             Color fillColor = Colors.White.WithAlpha(ColorHelper.AnnotationATrackerOverlay);
-            double maxX = start + ((end - start) * tracker.PercentageComplete / 100);
             double minY = labelCount - c_TrackerCorrection;
             double maxY = labelCount + c_TrackerCorrection;
 
             return new Rectangle
             {
                 X1 = start,
-                X2 = maxX,
+                X2 = edge,
                 Y1 = minY,
                 Y2 = maxY,
                 FillColor = fillColor,

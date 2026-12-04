@@ -86,6 +86,40 @@ namespace Zametek.ViewModel.ProjectPlan
             return output;
         }
 
+        /// <summary>
+        /// The X value of the right edge of the tracked progress on the bar of an activity. The edge is where the completed
+        /// working days end, from the start of the bar. The completed days are a share of the working days of the bar,
+        /// which is its earliest finish time minus its earliest start time. A whole day goes to the start of the next working
+        /// day, as the end of a bar does. Thus, when the completed days end just before a day that is not a working day, the
+        /// edge is at the start of the next working day. A part of a day goes inside the working day that it is in, because
+        /// one unit of the axis is one day. A share of the width of the bar is not correct with dates on: the bar then
+        /// includes its non-working days.
+        /// </summary>
+        /// <remarks>
+        /// The percentage is kept between 0 and 100, and so the edge stays on the bar. The grid of the trackers takes only 0
+        /// to 100, but a file can hold any whole number. The calculation of the whole days uses whole numbers, and so 29 %
+        /// of 100 days is 29 days, and not 28.999999999999996.
+        /// </remarks>
+        public static double CalculateChartTrackedProgressXValue(
+            int earliestStartTime,
+            int earliestFinishTime,
+            int percentageComplete,
+            bool showDates,
+            DateTimeOffset projectStart,
+            IDateTimeCalculator dateTimeCalculator)
+        {
+            ArgumentNullException.ThrowIfNull(dateTimeCalculator);
+            long completed = (long)(earliestFinishTime - earliestStartTime) * Math.Clamp(percentageComplete, 0, 100);
+            int wholeDays = (int)(completed / 100);
+            double partOfADay = (completed % 100) / 100.0;
+            return CalculateChartStartTimeXValue(
+                    earliestStartTime + wholeDays,
+                    showDates,
+                    projectStart,
+                    dateTimeCalculator)
+                + partOfADay;
+        }
+
         private static DateTimeOffset StartDateTimeOffset(
             int days,
             DateTimeOffset projectStart,

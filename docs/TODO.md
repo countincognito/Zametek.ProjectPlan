@@ -8,16 +8,6 @@ Each open entry has a number in its title, for example T035, and an anchor with 
 
 The next free number is T099.
 
-- [ ] <a id="t096"></a>**T096. Put the edge of the tracked progress on a Gantt bar at the date of the completed working days** *(2026-12-02, from [issue 126](https://github.com/countincognito/Zametek.ProjectPlan/issues/126) of the repository)*
-
-  The issue reports that the overlay of the tracked progress on a Gantt bar is not correct when the bar crosses non-working days.
-
-  `TrackerAnnotation` in `GanttChartManagerViewModel` puts the right edge of the overlay at `start + ((end - start) * tracker.PercentageComplete / 100)`. Thus, the overlay is a share of the width of the bar. With dates on, the two ends of a bar are calendar dates (`ChartHelper.CalculateChartStartTimeXValue` and `CalculateChartFinishTimeXValue`). Thus, a bar includes its non-working days, and the overlay can end in a weekend. With dates off, the axis counts working days, and the overlay is correct. Nobody ran the case in the application.
-
-  Put the edge at the date that the completed working days reach from the start of the activity. Decide what a part of a working day shows: a round to whole days, or an edge inside the day. Add a test with a bar that crosses a weekend. The work is small to medium.
-
-  On 2026-12-02, the maintainer put this into the scope of 0.11.0-rc.1. Nobody started it.
-
 - [ ] <a id="t095"></a>**T095. Keep the place, the size and the state of the main window** *(2026-12-02, from [issue 135](https://github.com/countincognito/Zametek.ProjectPlan/issues/135) of the repository)*
 
   The issue asks that the application opens on the same screen, at the same place and with the same size as at its last close. This includes the maximized state of the window.
