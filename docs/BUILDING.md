@@ -138,6 +138,8 @@ dotnet build pkg/Zametek.ProjectPlan.MsiPackager/Zametek.ProjectPlan.MsiPackager
 
 The build writes the installer (for example `projectplandotnet.0.11.0-beta.3.installer.x64.msi`) to the output folder of the project. The CI does not make the MSI. The release workflow supplies only the portable zip and tar.gz archives. Thus, you must build the installer on your computer.
 
+The release workflow builds only a commit that passed CI. Put the tag on a commit for which a run of `ci.yml` passed: a push to `develop` or `master`, or a pull request with this commit as its head. When no such run passed, the job "Check CI for the commit of the tag" fails and lists the runs of the commit. After CI passes, run the jobs of the release run again.
+
 ## The version of a release
 
 `Directory.Build.props` sets the version of the application: `VersionPrefix` (for example `0.11.0`) and `VersionSuffix` (for example `beta.3`, and empty for a release). Each assembly gets the version, and the application, `zpp --version` and `GET /v1/info` show it. The MSI gets `VersionPrefix` with `.0` after it as the version of the package, and the version in the name of its file.

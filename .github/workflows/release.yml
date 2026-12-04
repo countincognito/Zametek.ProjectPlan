@@ -7,7 +7,8 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
 
 # The token of each job can only read. The build jobs restore the packages of other parties and run their build tasks, and
-# so only the job that makes the release can write (permissions of create-release).
+# so only the job that makes the release can write (permissions of create-release). The job check-ci reads only the
+# workflow runs (permissions of check-ci).
 permissions:
   contents: read
 
@@ -33,6 +34,77 @@ jobs:
             exit 1
           fi
 
+  # A release comes only from a commit that passed CI (point 1 of T074). The job asks the API for the runs of ci.yml for
+  # the commit of the tag, and it passes when one of them is complete with success. Two events count. A push run is a push
+  # to develop or master. A pull_request run has the head commit of the pull request as its head_sha. In the release flow,
+  # the tag is a lightweight tag on the last commit of the release branch, and CI ran for that commit through the pull
+  # request into develop (0.11.0-beta.3) or through a push (0.11.0-beta.2). ci.yml runs only for develop and master, so a
+  # tag on a commit that went to neither has no run, and the job fails.
+  #
+  # The job expects github.sha to be the commit of the tag. If it is not (GitHub does not say what it gives for an annotated
+  # tag), no run has that head_sha, and the job fails: it cannot pass by mistake. The job also keeps only the runs whose
+  # head_sha is that commit, in case the API ignores the filter. It does not wait for a run that is not complete: it fails,
+  # and when CI has passed, run the jobs of this release run again. An error of the API fails the job too. The token can
+  # only read the workflow runs: a permissions key of a job sets each permission that it does not name to none.
+  check-ci:
+    name: Check CI for the commit of the tag
+    runs-on: ubuntu-24.04
+    needs: check-tag
+    permissions:
+      actions: read
+
+    steps:
+      - name: Check that a CI run passed for the commit of the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        # The decision is in python3 with only its standard library, and not in jq. The image has Python 3.12.3 (the readme
+        # of ubuntu-24.04 in actions/runner-images, image 20261129.29.1), and so the same script also runs on a computer
+        # that has python3 and no jq, with a stand-in for gh.
+        run: |
+          set -euo pipefail
+
+          answer="$(mktemp)"
+          trap 'rm -f "$answer"' EXIT
+
+          # One page of 100 runs is enough for one commit. A run past it can only make the job fail, never pass.
+          if ! gh api "repos/${REPO}/actions/workflows/ci.yml/runs?head_sha=${SHA}&per_page=100" > "$answer"; then
+            echo "::error::The API did not give the CI runs of commit ${SHA}. Run the jobs of this release run again."
+            exit 1
+          fi
+
+          python3 - "$answer" <<'PYTHON'
+          import json
+          import os
+          import sys
+
+          sha = os.environ["SHA"]
+
+          try:
+              with open(sys.argv[1], encoding="utf-8") as answer:
+                  runs = json.load(answer)["workflow_runs"]
+              if not isinstance(runs, list):
+                  raise TypeError("workflow_runs is not a list")
+          except (OSError, ValueError, KeyError, TypeError) as error:
+              print(f"::error::The answer of the API is not a list of workflow runs ({error!r}). Run the jobs of this release run again.")
+              sys.exit(1)
+
+          runs = [run for run in runs if isinstance(run, dict) and run.get("head_sha") == sha]
+
+          print(f"CI runs of commit {sha}:")
+          if not runs:
+              print("  no CI run for this commit")
+          for run in runs:
+              print(f"  {run.get('event')}  {run.get('status')}  {run.get('conclusion') or 'none'}  {run.get('html_url')}")
+
+          if not any(run.get("status") == "completed" and run.get("conclusion") == "success" for run in runs):
+              print(f"::error::CI did not pass for commit {sha}. When CI has passed for it, run the jobs of this release run again.")
+              sys.exit(1)
+
+          print(f"CI passed for commit {sha}.")
+          PYTHON
+
   # The build jobs keep no Maven downloads between the runs. This is a decision of the maintainer of 2026-12-03: a
   # release gets each file itself. In each build, IKVM.Maven.Sdk of MPXJ.Net gets MPXJ and its Java libraries from Maven
   # Central. When Maven Central answers 429 (Too Many Requests), run the job again. Only ci.yml keeps these files
@@ -40,7 +112,7 @@ jobs:
   build-windows:
     name: Build Windows (${{ matrix.arch }})
     runs-on: windows-2025
-    needs: check-tag
+    needs: [check-tag, check-ci]
     strategy:
       matrix:
         arch: [x64, x86, arm64]
@@ -98,7 +170,7 @@ jobs:
   build-linux:
     name: Build Linux (${{ matrix.arch }})
     runs-on: ubuntu-24.04
-    needs: check-tag
+    needs: [check-tag, check-ci]
     strategy:
       matrix:
         arch: [x64, arm64]
@@ -152,7 +224,7 @@ jobs:
   build-macos:
     name: Build macOS (${{ matrix.arch }})
     runs-on: macos-26
-    needs: check-tag
+    needs: [check-tag, check-ci]
     strategy:
       matrix:
         arch: [x64, arm64]
