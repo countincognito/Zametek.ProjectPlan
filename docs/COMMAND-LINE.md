@@ -246,9 +246,9 @@ Press Ctrl+C to stop a run of `zpp`. A `SIGTERM` has the same effect. `zpp` then
 2. The run stops before the next step. A simulation is the exception, because it stops between two chunks of its iterations. This takes a fraction of a second, also for a simulation of a million iterations. The read of a plan with a custom calendar is another exception. Its calendar stops the count of the holidays, and the run stops after the read. After the last step, the run stops too.
 3. `zpp` writes `The run was cancelled.` to the standard error stream. It does not print the metrics, and it exits with code 130.
 
-A file that `zpp` wrote before the stop stays where it is. Each of these files is complete, because `zpp` writes one output at a time and does not stop in the middle of one. `zpp` writes each file to a temporary file first (`<name>.tmp`, in the same folder). That file then takes the place of the old one. Thus, a write that fails leaves the old file as it was. The project (`-o`) and the workbook (`-x`) come after the simulation, and thus a run that you stop in the simulation does not write them.
+A file that `zpp` wrote before the stop stays where it is. Each of these files is complete, because `zpp` writes one output at a time and does not stop in the middle of one. The project (`-o`) and the workbook (`-x`) come after the simulation, and thus a run that you stop in the simulation does not write them.
 
-With a custom calendar, the file of the step that was in progress can have wrong dates, because its calendar stops at once.
+`zpp` does not write the output that it made at the time of the stop. The calendar of the run stops at once, and thus that output can have wrong dates. A file of that name from before the run stays as it was. `zpp` writes each file to a temporary file first (`<name>.tmp`, in the same folder). That file then takes the place of the old one. Thus, a write that fails leaves the old file as it was.
 
 Press Ctrl+C a second time to stop `zpp` at once. The system then ends the process, and the exit code is the one that your system gives to a program that Ctrl+C ended. A file that `zpp` was writing at that time can be incomplete.
 

@@ -140,17 +140,12 @@ The next free number is T101.
 
   Keep the text of the rule as the model. Show a rule that the dialog cannot make as text that the user cannot change there.
 
-- [ ] <a id="t080"></a>**T080. Stop the work of the calendar in each program, and check the outputs of a stopped job** *(2026-11-25, from the review of the branch)*
+- [ ] <a id="t080"></a>**T080. Stop the work of the calendar in each program** *(2026-11-25, from the review of the branch)*
 
-  Since 0.11.0-beta.3, a job gives its token to its calendar (`DateTimeCalculator.WorkCancellation`). Thus, the time limit of a job on the server and a cancel of `zpp` (Ctrl+C) stop the work of the calendar in the load. With the custom calendar, 1,000 holidays `FREQ=DAILY` with no end held a run of `zpp` for more than 180 s. Three things remain:
+  Since 0.11.0-beta.3, a job gives its token to its calendar (`DateTimeCalculator.WorkCancellation`). Thus, the time limit of a job on the server and a cancel of `zpp` (Ctrl+C) stop the work of the calendar in the load. With the custom calendar, 1,000 holidays `FREQ=DAILY` with no end held a run of `zpp` for more than 180 s. A stopped calendar gives wrong dates. Since 2026-12-04, a job does not store an output if a cancel comes while it makes that output (`JobRunner` checks the token after each output that it makes). Two things remain, in the programs that do not stop the calendar:
 
   1. **`zpp` with no server.** Only Ctrl+C stops the load (exit code 130), because `--compile-timeout` stops only the compile. Thus, nothing ends a run with such a plan. This needs a design, for example a time limit of the load that cancels the token of the calendar.
   2. **The desktop application.** The desktop does not set `WorkCancellation`. `HolidayRuleCheck.FindProblem` lets such a file pass, because it has no more than 1,000 holidays (`MaximumHolidayCount`) and `IsAllowed` accepts each rule. Thus, the load of such a file probably holds the desktop for minutes. Nobody ran this in the desktop. This needs a design too.
-  3. **The outputs of a stopped job.** A stopped calendar does not throw. It counts each day that remains as a working day, and it reads no more rules. `JobRunner` checks the token between the steps and after the last step, but not in a step. Thus, a cancel while a step makes an output can give that output wrong dates.
-
-     `zpp` writes each output to its file when the job makes it (`FileJobSink`). The file then stays on the disk after the next check ends the job with exit code 130. The server keeps the outputs in memory, and its answer 503 has none of them. Before 0.11.0-beta.3, such a file had the correct dates, because the calendar did not stop.
-
-     This is from a read of the code, and nobody ran it. Cancel a job while it writes an export, and see if a file with wrong dates stays on the disk. If one stays, delete it, or write each output only after a check of the token.
 
 - [ ] <a id="t079"></a>**T079. Do two smaller things for the desktop application** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 

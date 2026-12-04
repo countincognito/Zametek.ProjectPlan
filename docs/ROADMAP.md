@@ -23,7 +23,7 @@ A stage is one release, or a small number of releases with one subject. The numb
 
 ## Stage 1: 0.11.0
 
-The release candidate 0.11.0-rc.1, and then the final release. Four entries in other sections also have a part in this stage. T094 and T080 give two checks: an open cell edit in a hidden grid (done on 2026-12-04), and the outputs of a stopped job. The release workflow now checks CI for the commit of the tag, and the tag of 0.11.0-rc.1 is the first run of that check (T074). T020 gives the build of the packages before the tag.
+The release candidate 0.11.0-rc.1, and then the final release. Four entries in other sections also have a part in this stage. T094 and T080 give two checks: an open cell edit in a hidden grid, and the outputs of a stopped job (both done on 2026-12-04). The release workflow now checks CI for the commit of the tag, and the tag of 0.11.0-rc.1 is the first run of that check (T074). T020 gives the build of the packages before the tag.
 
 **Planned**
 
@@ -45,7 +45,7 @@ Corrections from the reviews, and three small additions to the outputs. No chang
 - [T060](TODO.md#t060) Do two smaller things for input that is not trusted.
 - [T083](TODO.md#t083) Read a project file one time.
 - [T081](TODO.md#t081) Let one reader read the holiday rules.
-- [T080](TODO.md#t080) Stop the work of the calendar in each program, and check the outputs of a stopped job. *The check of the outputs of a stopped job is in stage 1. The time limit of a load needs a design.*
+- [T080](TODO.md#t080) Stop the work of the calendar in each program. *The correction of the outputs of a stopped job was done in stage 1, on 2026-12-04. The time limit of a load needs a design.*
 - [T046](TODO.md#t046) Stop the cache of non-working days from taking a gap as known.
 - [T037](TODO.md#t037) Let the date of the target in the dock "Simulation" write the target date.
 - [T036](TODO.md#t036) Put Inter into the chart SVG files.
