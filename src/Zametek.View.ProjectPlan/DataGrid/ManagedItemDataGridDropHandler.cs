@@ -9,7 +9,7 @@ namespace Zametek.View.ProjectPlan
 {
     // https://wieslawsoltes.github.io/Xaml.Behaviors/articles/drag-and-drop-datagrid/datagrid-drag-and-drop-overview.html
     public class ManagedItemDataGridDropHandler<T>
-        :  BaseDataGridDropHandler<T> where T : class
+        : BaseDataGridDropHandler<T> where T : class
     {
         protected override bool Validate(
             DataGrid dg,

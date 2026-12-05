@@ -1,4 +1,4 @@
-﻿namespace Zametek.Data.ProjectPlan
+namespace Zametek.Data.ProjectPlan
 {
     public static class Versions
     {

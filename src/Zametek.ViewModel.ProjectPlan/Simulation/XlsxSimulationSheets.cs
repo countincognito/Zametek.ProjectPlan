@@ -466,7 +466,7 @@ namespace Zametek.ViewModel.ProjectPlan
                 ],
                 Bins =
                 [
-                    .. ReadRows(reader, Resource.ProjectPlan.Reporting.Reporting_WorksheetSimulationHistogram, s_HistogramColumnTitles).Select(x => new SimulationHistogramBinModel
+                    .. ReadRows(reader, Resource.ProjectPlan.Reporting.Reporting_WorksheetSimulationHistogram, s_HistogramColumnTitles, PathGroupWeightColumns).Select(x => new SimulationHistogramBinModel
                     {
                         FirstFinishTime = x.Int(nameof(SimulationHistogramBinModel.FirstFinishTime)) ?? 0,
                         LastFinishTime = x.Int(nameof(SimulationHistogramBinModel.LastFinishTime)) ?? 0,
@@ -505,8 +505,15 @@ namespace Zametek.ViewModel.ProjectPlan
         private static IEnumerable<ImportRow> ReadRows(
             XlsxWorkbookReader reader,
             string sheetTitle,
-            IReadOnlyList<string> knownTitles) =>
-            reader.Table(sheetTitle, knownTitles)?.Rows ?? [];
+            IReadOnlyList<string> knownTitles,
+            Func<IReadOnlyList<string>, IEnumerable<int>>? otherColumnsRead = null) =>
+            reader.Table(sheetTitle, knownTitles, otherColumnsRead)?.Rows ?? [];
+
+        // The places of the columns of the histogram that can be columns of the weight of a group of paths. The importer reads
+        // such a column by its title (see ReadPathGroupWeights), and the title is not one that the importer knows. A column is
+        // found by its title whatever the case of the letters is, and thus the case does not matter here.
+        private static IEnumerable<int> PathGroupWeightColumns(IReadOnlyList<string> titles) =>
+            Enumerable.Range(0, titles.Count).Where(x => titles[x].StartsWith(c_PathGroupWeightColumnPrefix, StringComparison.OrdinalIgnoreCase));
 
         // The weights are in the columns PathGroupWeight1, PathGroupWeight2 and so on, in the order of the number. The list
         // ends at the first column that has no number.

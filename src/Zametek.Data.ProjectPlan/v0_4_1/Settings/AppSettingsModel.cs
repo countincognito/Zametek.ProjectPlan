@@ -1,4 +1,4 @@
-﻿namespace Zametek.Data.ProjectPlan.v0_4_1
+namespace Zametek.Data.ProjectPlan.v0_4_1
 {
     [Serializable]
     public record AppSettingsModel

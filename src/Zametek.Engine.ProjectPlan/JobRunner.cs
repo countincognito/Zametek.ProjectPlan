@@ -93,9 +93,10 @@ namespace Zametek.Engine.ProjectPlan
         /// (<see cref="GraphCompilationTimeoutException"/>), or a project or scenario export the sink cannot store -
         /// and whatever the sink stored before that stays where it is. Cancelling the token stops the job before the
         /// next step it would take, with an <see cref="OperationCanceledException"/>: a step already under way - reading
-        /// the plan, compiling it, producing an output - runs to its end first. A job that is cancelled in its last step
-        /// stops after it too, and it gives no result, because its calendar stopped and gave wrong dates (see
-        /// DateTimeCalculator.WorkCancellation). A simulation is the exception: it stops between two chunks of its
+        /// the plan, compiling it, producing an output - runs to its end first. An output that the cancel came during is
+        /// not stored, and a job that is cancelled in its last step stops after it too and gives no result, because its
+        /// calendar stopped and gave wrong dates (see DateTimeCalculator.WorkCancellation). The outputs that the sink
+        /// stored before the cancel stay where they are. A simulation is the exception: it stops between two chunks of its
         /// iterations, and the job stops with it. The settings of a simulation are the scenario's, and so a request that asks of it what the scenario
         /// cannot give (its outputs without a result, or a run with more iterations than it may have) is found out only
         /// after the plan is in, and it is a <see cref="SimulationException"/>.
@@ -414,7 +415,9 @@ namespace Zametek.Engine.ProjectPlan
 
                     IProjectFileSave projectFileSave = services.GetRequiredService<IProjectFileSave>();
                     ProjectModel projectModel = project.BuildProject();
-                    await sink.WriteOutputAsync(JobOutput.Project, stream => projectFileSave.SaveProjectFileAsync(projectModel, stream));
+                    await sink.WriteOutputAsync(
+                        JobOutput.Project,
+                        ThrowIfCancelledAfter(stream => projectFileSave.SaveProjectFileAsync(projectModel, stream), cancellationToken));
                 }
                 if (request.ExportFormat is ProjectScenarioExportFormat exportFormat)
                 {
@@ -424,17 +427,19 @@ namespace Zametek.Engine.ProjectPlan
                     ProjectScenarioModel projectScenarioModel = core.BuildProjectScenario();
                     await sink.WriteOutputAsync(
                         JobOutput.ScenarioExport,
-                        stream =>
-                        {
-                            projectFileExport.ExportProjectScenarioFile(
-                                projectScenarioModel,
-                                core.ResourceSeriesSet,
-                                core.TrackingSeriesSet,
-                                core.DisplaySettingsViewModel.ShowDates,
-                                stream,
-                                exportFormat);
-                            return Task.CompletedTask;
-                        });
+                        ThrowIfCancelledAfter(
+                            stream =>
+                            {
+                                projectFileExport.ExportProjectScenarioFile(
+                                    projectScenarioModel,
+                                    core.ResourceSeriesSet,
+                                    core.TrackingSeriesSet,
+                                    core.DisplaySettingsViewModel.ShowDates,
+                                    stream,
+                                    exportFormat);
+                                return Task.CompletedTask;
+                            },
+                            cancellationToken));
                 }
             }
 
@@ -890,8 +895,8 @@ namespace Zametek.Engine.ProjectPlan
 
         // A chart or graph export that fails is reported rather than thrown, as the desktop reports it in a dialog and
         // carries on, so that the remaining exports still run and the metrics are still taken. The job then completes
-        // with errors. A job being cancelled is not an export failing: if the sink gives up on an output because the job
-        // was cancelled, the job stops.
+        // with errors. A job being cancelled is not an export failing: if the write or the sink gives up on an output
+        // because the job was cancelled, the job stops.
         private static async Task WriteReportedOutputAsync(
             IDialogService dialogService,
             IJobSink sink,
@@ -901,7 +906,7 @@ namespace Zametek.Engine.ProjectPlan
         {
             try
             {
-                await sink.WriteOutputAsync(output, write);
+                await sink.WriteOutputAsync(output, ThrowIfCancelledAfter(write, cancellationToken));
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
@@ -910,6 +915,22 @@ namespace Zametek.Engine.ProjectPlan
                     string.Empty,
                     ex.Message);
             }
+        }
+
+        // Each write that the job gives to a sink. It renders the output, and then it throws an OperationCanceledException
+        // if the job was cancelled: a calendar that the cancel stopped gave wrong dates to what the render made (see
+        // DateTimeCalculator.WorkCancellation), and a sink stores nothing of a write that throws (IJobSink). The check is
+        // after the render and not before it, because the cancel that it is for comes while the render runs. An output
+        // that was rendered before the cancel is stored, and the job stops at its next check.
+        private static Func<Stream, Task> ThrowIfCancelledAfter(
+            Func<Stream, Task> write,
+            CancellationToken cancellationToken)
+        {
+            return async stream =>
+            {
+                await write(stream);
+                cancellationToken.ThrowIfCancellationRequested();
+            };
         }
 
         #endregion

@@ -1,4 +1,4 @@
-﻿namespace Zametek.Data.ProjectPlan.v0_3_2
+namespace Zametek.Data.ProjectPlan.v0_3_2
 {
     public static class Converter
     {

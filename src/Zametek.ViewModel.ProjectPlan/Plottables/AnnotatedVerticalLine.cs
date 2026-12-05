@@ -1,4 +1,4 @@
-﻿using ScottPlot;
+using ScottPlot;
 using ScottPlot.Plottables;
 
 namespace Zametek.ViewModel.ProjectPlan

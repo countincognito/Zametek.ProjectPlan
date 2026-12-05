@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Serilog;
 using Splat;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
@@ -172,6 +173,9 @@ namespace Zametek.ProjectPlan.Desktop
 
                         IMainViewModel mainViewModel = GetRequiredService<IMainViewModel>();
 
+                        // On the UI thread: a floating tab of the saved layout has a window.
+                        mainViewModel.RestoreLayout();
+
                         DataContext = mainViewModel;
 
                         // The recovery copy of the open project. A run that ends well removes it: the user saved, or
@@ -251,6 +255,16 @@ namespace Zametek.ProjectPlan.Desktop
                             }
                         };
 
+                        // The place, the size and the state of the main window at the last close (T095). The rule decides
+                        // from the saved value and the screens of today, and the window gets the answer before Show. The
+                        // tracker keeps the normal place and size, and the close saves them one time. The limits (Wayland,
+                        // macOS, a Linux desktop, two screens) are at MainWindowPlacementRule.
+                        MainWindowStart windowStart = MainWindowPlacementRule.Decide(
+                            settingService.MainWindowPlacement,
+                            ReadScreens(mainWindow));
+                        ApplyStart(mainWindow, windowStart);
+                        KeepPlacement(mainWindow, new MainWindowPlacementTracker(windowStart.NormalBounds), settingService);
+
                         desktopLifetime.MainWindow = mainWindow;
 
                         mainWindow.Show();
@@ -308,6 +322,133 @@ namespace Zametek.ProjectPlan.Desktop
                     ShowStartupFailure(desktop, splashView, ex);
                 }
             }
+        }
+
+        // The working areas of the screens of today. When the screens cannot be read, the list is empty, and the start is as
+        // before the setting.
+        private static List<ScreenWorkingArea> ReadScreens(Window window)
+        {
+            try
+            {
+                return
+                [
+                    .. window.Screens.All.Select(screen => new ScreenWorkingArea(
+                        screen.WorkingArea.X,
+                        screen.WorkingArea.Y,
+                        screen.WorkingArea.Width,
+                        screen.WorkingArea.Height,
+                        screen.Scaling,
+                        screen.IsPrimary))
+                ];
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Could not read the screens, and so the main window opens where the window system puts it");
+                return [];
+            }
+        }
+
+        // Before Show. A place only when the rule found enough of the title strip on a screen of today.
+        private static void ApplyStart(Window window, MainWindowStart start)
+        {
+            try
+            {
+                if (start.Width is double width
+                    && start.Height is double height)
+                {
+                    window.Width = width;
+                    window.Height = height;
+                }
+
+                if (start.UsesPlace)
+                {
+                    window.WindowStartupLocation = WindowStartupLocation.Manual;
+                    window.Position = new PixelPoint(start.X, start.Y);
+                }
+
+                if (start.IsMaximized)
+                {
+                    window.WindowState = WindowState.Maximized;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Could not give the main window the place and the size of the last close");
+            }
+        }
+
+        // Keeps the normal place and size of the window while it is open, and saves them with the maximized state one time,
+        // when the window closes. A close that the guard cancelled saves nothing. An exception of the save goes to the log,
+        // and so it cannot stop an end after an exception that nothing handled.
+        private static void KeepPlacement(
+            Window window,
+            MainWindowPlacementTracker tracker,
+            ISettingService settingService)
+        {
+            bool isClosed = false;
+            WindowState? stateAtClose = null;
+
+            void Check()
+            {
+                if (!isClosed)
+                {
+                    PixelPoint position = window.Position;
+                    Size clientSize = window.ClientSize;
+                    tracker.Observe(
+                        position.X,
+                        position.Y,
+                        clientSize.Width,
+                        clientSize.Height,
+                        isNormal: window.WindowState == WindowState.Normal);
+                }
+            }
+
+            // On Windows, the notifications of a move and of a change of size at a maximize or a minimize come before the
+            // state of the window changes. Thus, the check does not run at the notification: it runs later, after the
+            // messages of the window system that wait (a job of the dispatcher with the priority Background). The state is
+            // then that of the end of the change.
+            void PostCheck() => Dispatcher.UIThread.Post(Check, DispatcherPriority.Background);
+
+            window.Opened += (_, _) => PostCheck();
+            window.PositionChanged += (_, _) => PostCheck();
+            window.Resized += (_, _) => PostCheck();
+
+            // This handler comes after the handler of the guard, and so it sees the cancel of the guard.
+            window.Closing += (_, args) =>
+            {
+                try
+                {
+                    if (!args.Cancel)
+                    {
+                        Check();
+                        stateAtClose = window.WindowState;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Could not read the place of the main window at its close");
+                }
+            };
+
+            window.Closed += (_, _) =>
+            {
+                isClosed = true;
+
+                try
+                {
+                    WindowPlacementModel? placement = tracker.ToSave(
+                        isMaximized: (stateAtClose ?? window.WindowState) == WindowState.Maximized);
+
+                    if (placement is not null)
+                    {
+                        settingService.MainWindowPlacement = placement;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Could not save the place of the main window");
+                }
+            };
         }
 
         // A Windows program has no console, and so the user sees only a message. The application ends with exit code 1 when

@@ -1,4 +1,4 @@
-﻿using Microsoft.Msagl.Drawing;
+using Microsoft.Msagl.Drawing;
 using System.Globalization;
 using System.Xml;
 

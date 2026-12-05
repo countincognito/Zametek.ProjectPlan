@@ -1,4 +1,4 @@
-﻿namespace Zametek.ProjectPlan.CommandLine
+namespace Zametek.ProjectPlan.CommandLine
 {
     public enum PlotExport
     {

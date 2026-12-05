@@ -1,4 +1,4 @@
-﻿using Zametek.Common.ProjectPlan;
+using Zametek.Common.ProjectPlan;
 
 namespace Zametek.Contract.ProjectPlan
 {
@@ -47,6 +47,10 @@ namespace Zametek.Contract.ProjectPlan
 
         // Whether the application writes a recovery copy of a plan with changes, at an interval.
         bool KeepRecoveryCopy { get; set; }
+
+        // The place, the size and the state of the main window of the desktop at its last close, or null when nothing is
+        // saved. The desktop writes it one time, at the close of the main window.
+        WindowPlacementModel? MainWindowPlacement { get; set; }
 
         IReadOnlyList<string> RecentProjectFilePaths { get; }
 

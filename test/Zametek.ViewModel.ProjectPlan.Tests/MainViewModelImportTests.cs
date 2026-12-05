@@ -130,6 +130,31 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             m_Settings.ScenarioTitle.ShouldBe(@"Alpha");
         }
 
+        // A formula with no kept result stops the import at once. It is one problem, shown as the others are, and the open
+        // project stays.
+        [Fact]
+        public async Task ImportProjectScenarioFileAsync_Given_AWorkbookWithAFormulaThatHasNoKeptResult_Then_ItIsShownAndTheOpenProjectStaysAsItIs()
+        {
+            Guid scenarioId = m_Settings.ScenarioId;
+            m_Dialogs.OpenFilename = Write(new XlsxPackageBuilder()
+                .Sheet(Resource.ProjectPlan.Reporting.Reporting_WorksheetActivities, s => s
+                    .Row(1, ("A", TitleOf(nameof(ActivityModel.Id))), ("B", TitleOf(nameof(ActivityModel.Duration))))
+                    .Row(2, ("A", NumberOf(1.0)), ("B", FormulaOnly(@"2+3"))))
+                .Build());
+
+            await m_Main.ImportProjectScenarioFileAsync();
+
+            (string title, string header, string message) = m_Dialogs.Errors.ShouldHaveSingleItem();
+            title.ShouldBe(Resource.ProjectPlan.Titles.Title_ImportProblems);
+            header.ShouldBe(ImportIssueText.BuildHeader(1));
+            message.ShouldContain($@"Activities!B2 (Duration): {Resource.ProjectPlan.Messages.Message_ImportFormulaWithoutResult}");
+            m_Dialogs.Questions.ShouldBeEmpty();
+            m_Settings.ScenarioId.ShouldBe(scenarioId);
+            m_Settings.ScenarioTitle.ShouldBe(@"Alpha");
+            m_Core.BuildProjectScenario().DependentActivities.ShouldBeEmpty();
+            m_Core.IsBusy.ShouldBeFalse();
+        }
+
         // A file that is not a workbook at all is a problem of the same kind: it is shown, and the open project stays.
         [Fact]
         public async Task ImportProjectScenarioFileAsync_Given_AFileThatIsNotAWorkbook_Then_ItIsShownAndTheOpenProjectStaysAsItIs()

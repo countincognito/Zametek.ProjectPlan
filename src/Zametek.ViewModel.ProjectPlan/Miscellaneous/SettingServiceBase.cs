@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Zametek.Common.ProjectPlan;
 using Zametek.Contract.ProjectPlan;
@@ -224,6 +224,20 @@ namespace Zametek.ViewModel.ProjectPlan
         // Only the desktop keeps recovery copies, and it keeps the setting in its settings file. For the other hosts
         // this is a value that nothing reads.
         public virtual bool KeepRecoveryCopy { get; set; }
+
+        // Only the desktop has a main window, and only its service writes the value to the settings file. Here, the value
+        // is the one that the settings file gave, and a new value stays in memory.
+        public virtual WindowPlacementModel? MainWindowPlacement
+        {
+            get => m_AppSettingsModel.MainWindowPlacement;
+            set
+            {
+                lock (m_Lock)
+                {
+                    m_AppSettingsModel = m_AppSettingsModel with { MainWindowPlacement = value };
+                }
+            }
+        }
 
         public abstract IReadOnlyList<string> RecentProjectFilePaths { get; }
 

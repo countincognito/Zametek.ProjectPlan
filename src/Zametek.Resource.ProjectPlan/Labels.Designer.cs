@@ -853,6 +853,15 @@ namespace Zametek.Resource.ProjectPlan {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Filtered: hidden parts are not shown.
+        /// </summary>
+        public static string Label_FilteredChartNote {
+            get {
+                return ResourceManager.GetString("Label_FilteredChartNote", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Find.
         /// </summary>
         public static string Label_Find {

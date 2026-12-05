@@ -1,0 +1,7 @@
+# The commits that git blame ignores. GitHub reads this file. For a local git blame, refer to docs/BUILDING.md, "Line endings".
+
+# Change the line endings of each text file in the repository to LF, and set end_of_line = lf in .editorconfig (only line endings).
+c96708fd7100aaf36c123ef6e4e33cd4fbd7e034
+
+# Apply dotnet format whitespace to the C# files of Zametek.ProjectPlan.slnf: remove the byte order mark of 308 files, add a final newline to 18 files, and change other whitespace in 9 files (only whitespace).
+0492bba723a30e5bcf963ff68907f1bae1539841

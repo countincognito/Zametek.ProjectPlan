@@ -6,7 +6,10 @@ namespace Zametek.Engine.ProjectPlan
     public interface IJobSink
     {
         // Stores one of the job's outputs. write renders the output into whichever stream it is given; the sink
-        // decides where the bytes go, and throws if they cannot be stored there.
+        // decides where the bytes go, and throws if they cannot be stored there. write throws an
+        // OperationCanceledException when the job was cancelled while it rendered, because the output can then be wrong.
+        // The sink must then store none of it: it renders the whole output first, and stores it only after write ends,
+        // and a file of the same name from before stays as it was.
         Task WriteOutputAsync(JobOutput output, Func<Stream, Task> write);
 
         // Reports a message the job raised as it ran: one the desktop would show in a dialog.

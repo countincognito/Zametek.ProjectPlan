@@ -1,4 +1,4 @@
-﻿using Xunit;
+using Xunit;
 using Zametek.Common.ProjectPlan;
 
 namespace Zametek.ViewModel.ProjectPlan.Tests

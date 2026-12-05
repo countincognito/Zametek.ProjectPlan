@@ -1,38 +1,140 @@
 # TODO
 
-This file lists the maintainer-internal engineering intents that must version with the source code. GitHub issues take the bugs and the feature requests of users. Items that stay valid after the spin-out of Zametek.Graphs.Avalonia belong in [src/Zametek.Graphs.Avalonia/TODO.md](../src/Zametek.Graphs.Avalonia/TODO.md). Put a date on each entry when you add it. Delete the entry when you complete the work.
+This file lists the maintainer-internal engineering intents that must version with the source code. GitHub issues take the bugs and the feature requests of users. An entry from an issue holds only the notes of the maintainer, and the issue stays the place of the request. Items that stay valid after the spin-out of Zametek.Graphs.Avalonia belong in [src/Zametek.Graphs.Avalonia/TODO.md](../src/Zametek.Graphs.Avalonia/TODO.md). Put a date on each entry when you add it. Delete the entry when you complete the work.
 
-- [ ] **Do five checks for the release of 0.11.0-beta.3** *(2026-11-23, do with the release of 0.11.0-beta.3, changed 2026-11-25)*
+[The roadmap](ROADMAP.md) gives the order of the work, and it names each open entry of this file by its number. When you delete an entry, remove its line from the roadmap in the same commit.
 
-  0.11.0-beta.3 has changes that the tests and the hook cannot show. Do the first four checks before the tag, and the last check after it. Then delete this entry.
+Each open entry has a number in its title, for example T035, and an anchor with the same name in lower case (`t035`). An entry keeps its number until it is complete or declined, and no later entry gets that number again. A new entry takes the next free number. When the maintainer declines an entry, the entry leaves the list. [Declined entries](#declined-entries) then keeps one line for it. `RoadmapTests` holds this file, the list of the graph library and the roadmap to these rules.
 
-  1. **The reports about security.** `SECURITY.md` sends a person to the button "Report a vulnerability" on the page "Advisories". GitHub shows that button only when the private vulnerability reporting of the repository is on. Turn it on in the settings of the repository before `SECURITY.md` is on `master`. Nobody looked at the page.
-  2. **A lost pointer capture.** A test covers the drag of a node only (`GraphNodeDragBehaviorTests`). Nobody did a drag in the built application. Start the drag that changes a duration in the Gantt chart, and press Alt+Tab. The bar must go back, and the plan must not change. Do the same for a drag of a node and for a pan of a graph.
-  3. **Two texts of the desktop.** Nobody saw two texts in the built application. The first is the message for a file with a holiday rule that the application refuses. The second is the line about the notices in the dialog "About".
-  4. **The switches that hide parts of the plan.** Nobody used them in the built application. Set "Hidden" in the grids of the activities, the resources and the work streams, and in each edit dialog. The Gantt chart and the resource chart must then show no hidden part, and nothing must compile or become stale. Then set "Show Hidden" in the menu of each chart.
-  5. **The release workflow.** The tag is the first run of the new `release.yml`. After the run, make sure that the release is public and a pre-release. Make sure that it has each archive and `SHA256SUMS.txt`, and that the checksum of one download agrees. For a run that fails, refer to the entry "Let the release workflow check CI, and decide on provenance and signatures".
+The next free number is T102.
 
-- [ ] **Say on a chart that it does not show hidden parts** *(2026-11-25, from the review of the branch)*
+- [ ] <a id="t101"></a>**T101. Examine the place of the main window with two screens, with a scaling other than 100 %, and on macOS and Linux** *(2026-12-04, from the work on T095)*
 
-  Since 0.11.0-beta.3, a plan can hide an activity, a resource or a work stream from the Gantt chart and the resource chart (`IsHiddenFromCharts`). A chart that does not show a part does not say so. Thus, the resource chart can then give a smaller headcount than the metrics, and an exported or copied image does not tell its reader. The user decided to add a note "filtered" after 0.11.0-beta.3.
+  Since a881b255 (issue 135), the close of the desktop saves the place, the size and the maximized state of the main window in the settings file. At the next start, `MainWindowPlacementRule` uses the saved place only when enough of the title strip is in the working area of one screen. Else, the window system gives the place. In both cases, the rule limits the size to the working area (the remarks of the rule give the numbers).
 
-  Show the note on the chart and in its image when the chart does not show a part. Show no note when the chart shows all the parts, or when "Show Hidden" is on.
+  The checks of 2026-12-04 in the built application were on Windows, with one screen of 1920 × 1080 pixels at a scaling of 100 %. A program moved the window with messages of Windows, and not with the mouse. These were the checks:
+  - A first start with no saved value, and a start after a close.
+  - A move and a change of size, then a close and a start.
+  - A close of a maximized window, and a close of a minimized window.
+  - Values by hand in the settings file. These were a place off the screen, the edges of the title strip, a size larger than the screen, and numbers that are not usable.
+  - A close of a plan with changes: Cancel at the question saves nothing, and OK saves.
 
-- [ ] **Give a tick to the top of the resource axis** *(2026-11-28, from the release checks of 0.11.0-beta.3 in the built application)*
+  Nobody examined these cases:
+  - Two screens, and a screen that is gone at the start. Only the tests of the rule (`MainWindowPlacementRuleTests`) cover them.
+  - A scaling other than 100 %. Nobody saw which scaling Avalonia uses for the window size before the window shows, when its screen and the primary screen have different scalings.
+  - A maximized window that the user moved to another screen. By the code, the close saves the normal place of its last normal state. The next start then maximizes it on the screen of that place.
+  - A window that Windows snapped to a half of the screen. Such a window is in the normal state, and thus, by the code, the close saves its snapped place and size.
+  - A drag of the title bar with the mouse.
+  - macOS.
+  - A Linux desktop with X11. On Windows, the notifications of a move and of a change of size at a maximize or a minimize come before the state changes. Thus, the window posts a check to the dispatcher at each notification (`MainWindowPlacementTracker`). Nobody saw this check on X11, where the order of the notifications can be different.
+  - Wayland. There, a program cannot set the place of its window. The size and the maximized state must still apply.
 
-  The resource chart stacks one series for each resource, and each series adds 0 or 1 on each day. Thus, the top of the resource axis is the highest headcount, and that can be the count of the series. But the ticks go from 0 to the count of the series minus 1 (`Enumerable.Range(0, labels.Count)` in `ResourceChartManagerViewModel`). Thus, a chart with one series has only the tick 0. On a day when all the resources work, the top of the axis has no tick. A chart with no series has an axis from 0 to 1 and only the tick 0 too.
+  Do the checks above in each case, and correct what fails. The remarks of `MainWindowPlacementRule` give the same limits, and `App.axaml.cs` points there. Change these remarks with the work.
 
-  The ticks are so since 6021bf99 (2025-08-17), which gave the axis ticks at whole numbers. Give the ticks from 0 to the count of the series. Then a chart with no series gets the ticks 0 and 1. Add a test for the ticks.
+- [ ] <a id="t100"></a>**T100. Examine a tracker percentage outside 0 to 100 that comes from a file** *(2026-12-04, from the work on T096)*
 
-- [ ] **Stop the pan of the Gantt chart when the window loses the pointer capture** *(2026-11-28, from the release checks of 0.11.0-beta.3 in the built application)*
+  The grid of the trackers takes only 0 to 100 (`NumericIntUpDown` with `Minimum` 0 and `Maximum` 100 in `DataGridProgressTrackingColumn`). The other inputs have no such limit:
+  - The import of a workbook reads each cell of a tracker as a whole number, and it keeps each value above 0 (`XlsxScenarioFileImporter`, `row.IntAt(columnIndex) ?? 0` and `if (percentageComplete > 0)`). It does not look at a maximum.
+  - `ActivityTrackerModel.PercentageComplete` is an `int` with no check. The schema of the project file (`docs/zpp.schema.json`) gives `"type": "integer"` with no minimum and no maximum, and `PlanCheck` does not read the trackers. The server loads a project file in the same way.
 
-  A left drag with no Shift pans the Gantt chart, with the pan of ScottPlot and not a drag of the application. The check took the capture away during such a pan. Then a move with no button down continued to pan the chart, until the next release. Only the view changes, and the plan does not change. The drag with Shift, which changes a duration, is correct: `Gantt_PointerCaptureLost` puts the bar back.
+  The schedule uses the value as it is. `ResourceSchedulingService` keeps the highest percentage of each activity up to each day, from 0 (`runningWorkingProgress = tracker.PercentageComplete`). Then it adds `activity.Duration * (percentageCompleted / 100.0)` to the tracked progress of that day, and the same amount to each resource of the activity. Thus, by the code, a value above 100 gives more progress than the activity has, and a negative value has no effect there. Since ad09a841, `ChartHelper.CalculateChartTrackedProgressXValue` keeps the value between 0 and 100 for the mark of the tracked progress on a Gantt bar. Nobody examined the effect on the figures and the charts, for a value above 100 or for a negative value.
 
-  The check sent window messages (`WM_LBUTTONDOWN` and `WM_MOUSEMOVE`) to the Release x64 build of 34ef6823, and `WM_CANCELMODE` took the capture away. Nobody did this with a real mouse and a real Alt+Tab. Nobody checked an older version or the other charts of ScottPlot.
+  Decide whether the application refuses such a value at the import and at the load, or limits it where the code reads it. Use one rule for the workbook, the project file and the API.
 
-  Find the cause in ScottPlot 5.1.59. Then stop the pan when the chart loses the capture, or report the cause to ScottPlot.
+- [ ] <a id="t099"></a>**T099. Let the user set the time between two recovery copies** *(2026-12-04, from the decision of the maintainer on the question that T064 left)*
 
-- [ ] **Read a project file one time** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
+  The desktop writes a recovery copy of a plan with changes every 5 minutes, and no setting changes this time. T064 asked if a user must have a setting for the 5 minutes. T064 left the list in 1923f924, when the wiki got the page about the recovery copies, and the question had no answer. On 2026-12-04, the maintainer asked for this entry. The work does not start now.
+
+  `ProjectRecovery.Interval` in `src/Zametek.ViewModel.ProjectPlan/Recovery/ProjectRecovery.cs` is `TimeSpan.FromMinutes(5)`. It is static and read-only. `Start` makes the timer with this time, and nothing changes the timer after that. The item "Keep a Recovery Copy" of the menu "Settings" (`KeepRecoveryCopy` of the setting service) switches the copies of the timer on and off.
+
+  Two copies ignore the setting. The first is the copy at an end after an error. The second is the copy of a plan that the user opened from the copy of an earlier run.
+
+  Decide these points in the work:
+  - A short list of times, for example 1, 5 and 15 minutes, or a free number.
+  - The place of the value. The stored version of the application settings is v0_6_1 (`AppSettingsModel`). `KeepRecoveryCopy` and `CompilationTimeoutMilliseconds` came into that version as new members with a default value. Thus, a new member does not need a new stored version.
+  - A timer that runs must take a new time when the user changes it (`ITimer.Change`).
+  - The wiki page Recovery-copies.md gives the 5 minutes in three places. Change the page with the work.
+
+  Nobody examined the cost of a copy each minute for a large plan. A copy writes the full project file. Nobody asked for the setting.
+
+- [ ] <a id="t094"></a>**T094. Examine the other behaviors of a grid that Dock keeps, and keep the sort of a grid** *(2026-12-02, from the fix of the scroll position of a grid)*
+
+  Since the package bump 944c379e (Dock 12.1.0.6), Dock keeps the view of a tab that is not on show. Thus, at each change of tab, Xaml.Behaviors detaches the behaviors of a grid, and then attaches them again to the same grid. Since 2026-12-02, `DataGridPersistScrollBehavior` keeps the top row when it detaches. Two points remain:
+
+  1. **The other behaviors of a grid.** Each change of tab also detaches and attaches `DataGridPersistLayoutBehavior`, `DataGridCommitEditBehavior` and `FadeInBehavior`. A read of the three files found no step that occurs only at the first attach and that a later attach needs. `FadeInBehavior` hides the grid at each attach and shows it at each `Loaded`. The two other behaviors add an action to a list of a singleton at each attach, and remove it at each detach. Thus, a grid that is not on show has no action in these lists:
+     - `ResetDataGridModels` resets only the grids on show, and it removes the kept layout of each grid. Its only caller, `MainViewModel.ResetLayout`, also makes a new layout. A headless measurement showed a new view of the activities tab after a reset. Nobody checked if a hidden tab also gets a new view. If it does not, its grid keeps its old columns after a reset.
+     - A change of scenario commits an open cell edit only in the grids on show (`ICommitEditHandler.CommitActions`). A check in the built application on 2026-12-04, with the sample plan of two scenarios, found no open edit in a hidden grid. A change of tab commits an open text edit at once: the title gets its star, and the Gantt chart shows the new name. After a change of scenario, each scenario has its own values. One limit stays: for a number cell, the check saw only the commit of a value that did not change, because the typed characters did not go into the number editor.
+  2. **The sort of a grid.** After a change of tab, the sort of a grid is gone, and the grid shows the rows in the order of `ItemsSource`. This also occurred with Dock 12.1.0. The scroll behavior then shows the item that was at the top, but in the order with no sort.
+
+- [ ] <a id="t093"></a>**T093. Give a range of probability to the forecast of the earned value** *(2026-12-02, from [issue 131](https://github.com/countincognito/Zametek.ProjectPlan/issues/131) of the repository)*
+
+  The issue asks for a forecast of the earned value with a probability. The variance between the estimates and the actual results gives the range. A comment adds that this can also make the chart of the earned value smoother.
+
+  Today, the chart of the earned value has projections (`ResourceSchedulingService`). A line through the origin, fitted to the tracked progress, gives one finish time. A line fitted to the effort gives one final effort. The projections have no range. Since 0.11.0, the schedule simulation gives the chance of a finish date in a different way. It uses the three estimates of each activity, and not the tracked progress.
+
+  Decide the source of the variance first, for example the actual durations of the complete activities against their estimates. Then decide how the chart shows the range, for example with lines for some percentiles. The work is medium to large.
+
+  *(2026-12-03)* The maintainer decided to do this, with a design first. The design selects the source of the range. There are two candidates. The first is the variance of the estimates against the actual results, as the issue asks. The second is a simulation of the rest of the plan, where the complete activities keep their actual durations. Nobody decided between them.
+
+- [ ] <a id="t091"></a>**T091. Show one panel on the full screen for a short time, with a key** *(2026-12-02, from [issue 125](https://github.com/countincognito/Zametek.ProjectPlan/issues/125) of the repository)*
+
+  The issue asks for a key that shows one chart or panel on the full screen for a short time. Today, a user must float the panel, move it, change its size and dock it again.
+
+  Nothing does this today. The keys of the main view are for the commands of the menus (`MainView.axaml`). The menu of a dock has Float, Dock, Dock as Tabbed Document and Auto Hide.
+
+  One way is a floating window of Dock with the size of the screen. The float of Dock caused two faults on 2026-12-02 (81800e8e and f08311c0), and thus examine that path first. Also decide the key, and what occurs when the layout changes during the full screen. The work is medium.
+
+  *(2026-12-02)* The maintainer decided to do this after the upgrade of Dock (T098). The design selects between a floating window of Dock and a main window that hides its other docks.
+
+- [ ] <a id="t090"></a>**T090. Let an activity target a group of resources** *(2026-12-02, from [issue 74](https://github.com/countincognito/Zametek.ProjectPlan/issues/74) of the repository)*
+
+  The issue asks for a quicker way to try different groups of resources. Its first form gives resources to work streams, and an activity with no target resources then takes a resource of its work stream. A later comment proposes skill tags: a resource has skills, and an activity names the skills that it must have.
+
+  In this application, an activity names its target resources. A work stream is only a label of activities, or a phase for the cost of an indirect resource. In 2024, the maintainer proposed an edit of the target resources of more than one activity at one time. This is there since e96f9a3a (2025-01-07).
+
+  The dialog "Edit Activities" applies to all the selected activities. When its box for the target resources is on, the dialog replaces the target resources of each selected activity. A second box does the same for the operator. The dialog cannot add one resource to lists that are different.
+
+  Skill tags are not there. They need new data in the model and in the file format: the skills of a resource and the skills of an activity. Before the compile, one skill can become a list of target resources with the operator OR. A set of skills that one resource must have can do the same. Then the scheduler (Zametek.Maths.Graphs) does not change.
+
+  A rule that lets two resources share the skills of one activity needs a change of the scheduler. Decide the rule first. The work is large.
+
+  *(2026-12-03)* The maintainer decided on groups of resources:
+
+  - A resource has zero or more groups.
+  - The list of the target resources of an activity can hold a group. The file keeps the group in the list, and not its members.
+  - Before the compile, the application changes each group to its members. Thus, the scheduler does not change.
+  - A member with the mark of an explicit target (`IsExplicitTarget`) counts as named when an activity targets its group.
+  - A resource in two groups of one activity counts one time.
+  - An activity whose groups have no member is an error. Discuss this rule nearer the time.
+
+  The working name is "Resource Group". Discuss the name and the user experience with the maintainer before the work.
+
+- [ ] <a id="t089"></a>**T089. Track the progress of an activity through its sub-activities** *(2026-12-02, from [issue 65](https://github.com/countincognito/Zametek.ProjectPlan/issues/65) of the repository)*
+
+  The issue asks for a list of sub-activities with weights for each activity. A user marks a sub-activity as complete, and the progress of the activity is the sum of the weights of its complete sub-activities. A comment proposes a log of these completions in place of the grid of the tracking panel. A second comment says that a change of the MS Project import must be a separate issue.
+
+  Nothing of this is there. A tracker of an activity holds a percentage for one day (`ActivityTrackerModel`). The change needs a new version of the file format, a new tracking model, a new tracking panel and new rules for the earned value. Decide first how a plan of today, with its percentages, goes to the new model. The work is very large.
+
+  *(2026-12-03)* The maintainer decided on a reduced form:
+
+  - Sub-activities with weights are optional for each activity. Their list is new data in the file.
+  - A completion on a day writes the percentage of that day into the tracker that exists. This percentage is the sum of the weights of the complete sub-activities.
+  - The grid of the percentages stays.
+  - The rules of the earned value do not change, and the application does not convert the plans that exist.
+
+  A log of the completions in place of the grid is not part of it. Nobody examined this form against the code. Discuss the user experience with the maintainer before the work.
+
+- [ ] <a id="t087"></a>**T087. Show the dependencies of the selected activity in each view** *(2026-12-02, from [issue 9](https://github.com/countincognito/Zametek.ProjectPlan/issues/9) of the repository)*
+
+  The issue asks that a selection of an activity shows its predecessors and its successors. Each kind gets a different color, and the critical path gets colors of its own. Comments ask for this in all the views at one time: the activities grid, the Gantt chart, the arrow graph and the vertex graph. They also ask for this for the activity under the pointer.
+
+  Part of this is there. The Gantt chart has "Show Connections" (`GanttChartShowConnections`). It marks the chosen activities, their predecessors and their successors with arrows. But no view shares its selection with a different view. The activities grid keeps its selection in `ActivitiesManagerViewModel`, and each graph keeps a selection of its own nodes (`IGraphNodeViewModel.IsSelected`).
+
+  First, design a selection that all the views share. Decide the owner of the selection and the effect of a selection of more than one activity. Also decide how the pointer marks an activity with no click. The work is large.
+
+  *(2026-12-03)* The maintainer decided to do this in steps. Step 1 is one selection that all the views share. Step 2 is the colors of the predecessors and the successors. The mark of the activity under the pointer waits until the two steps are in use. Discuss the user experience with the maintainer before the work.
+
+- [ ] <a id="t083"></a>**T083. Read a project file one time** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   `ProjectFileOpen` reads the stream into a string, and it parses the string into a `JObject`. Then it writes the tree to a second string, with indents, and it reads that string into the model of its version. Each step of the upgrade makes one more model. `PlanCheck` runs after all of this. `SettingServiceBase` reads the settings in the same way.
 
@@ -40,11 +142,11 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   Read the version with a reader that goes forward only, or make the model from the tree (`ToObject`). Measure a job on `docs/assets/erp-migration.zpp` and on a file of 50 MB, before and after the change.
 
-- [ ] **Find the status code of a body that arrives too slowly** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
+- [ ] <a id="t082"></a>**T082. Find the status code of a body that arrives too slowly** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   The review reported that a body below the minimum data rate of Kestrel gets 400 and not 408. Nobody sent such a request. Send one on a socket, as the test of an upload in chunks does. If the answer is 400, decide if the server must answer 408, or if [the reference](API.md) must give 400 for this case.
 
-- [ ] **Let one reader read the holiday rules** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
+- [ ] <a id="t081"></a>**T081. Let one reader read the holiday rules** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   The calendar reads a holiday rule with Ical.Net. The dock of the holidays reads the same text with a reader of its own, `RecurrencePatternHelper`, which knows less of RFC 5545. Two results:
 
@@ -61,44 +163,38 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   Keep the text of the rule as the model. Show a rule that the dialog cannot make as text that the user cannot change there.
 
-- [ ] **Stop the work of the calendar in each program, and check the outputs of a stopped job** *(2026-11-25, from the review of the branch)*
+- [ ] <a id="t080"></a>**T080. Stop the work of the calendar in each program** *(2026-11-25, from the review of the branch)*
 
-  Since 0.11.0-beta.3, a job gives its token to its calendar (`DateTimeCalculator.WorkCancellation`). Thus, the time limit of a job on the server and a cancel of `zpp` (Ctrl+C) stop the work of the calendar in the load. With the custom calendar, 1,000 holidays `FREQ=DAILY` with no end held a run of `zpp` for more than 180 s. Three things remain:
+  Since 0.11.0-beta.3, a job gives its token to its calendar (`DateTimeCalculator.WorkCancellation`). Thus, the time limit of a job on the server and a cancel of `zpp` (Ctrl+C) stop the work of the calendar in the load. With the custom calendar, 1,000 holidays `FREQ=DAILY` with no end held a run of `zpp` for more than 180 s. A stopped calendar gives wrong dates. Since 2026-12-04, a job does not store an output if a cancel comes while it makes that output (`JobRunner` checks the token after each output that it makes). Two things remain, in the programs that do not stop the calendar:
 
   1. **`zpp` with no server.** Only Ctrl+C stops the load (exit code 130), because `--compile-timeout` stops only the compile. Thus, nothing ends a run with such a plan. This needs a design, for example a time limit of the load that cancels the token of the calendar.
   2. **The desktop application.** The desktop does not set `WorkCancellation`. `HolidayRuleCheck.FindProblem` lets such a file pass, because it has no more than 1,000 holidays (`MaximumHolidayCount`) and `IsAllowed` accepts each rule. Thus, the load of such a file probably holds the desktop for minutes. Nobody ran this in the desktop. This needs a design too.
-  3. **The outputs of a stopped job.** A stopped calendar does not throw. It counts each day that remains as a working day, and it reads no more rules. `JobRunner` checks the token between the steps and after the last step, but not in a step. Thus, a cancel while a step makes an output can give that output wrong dates.
 
-     `zpp` writes each output to its file when the job makes it (`FileJobSink`). The file then stays on the disk after the next check ends the job with exit code 130. The server keeps the outputs in memory, and its answer 503 has none of them. Before 0.11.0-beta.3, such a file had the correct dates, because the calendar did not stop.
-
-     This is from a read of the code, and nobody ran it. Cancel a job while it writes an export, and see if a file with wrong dates stays on the disk. If one stays, delete it, or write each output only after a check of the token.
-
-- [ ] **Do three smaller things for the desktop application** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
+- [ ] <a id="t079"></a>**T079. Do two smaller things for the desktop application** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   1. **The build of a chart that fails.** Five subscriptions build a chart or the output with `Subscribe(async _ => await ...)`. Each build catches its exception and shows a dialog. Thus, a plan whose chart fails shows one dialog after each compilation, and the log has no line. Write the exception to the log, and show the state in the panel.
   2. **Two instances and the settings.** Each setter of `SettingService` writes all of the settings from memory, and nothing reads the file again. Thus, the last write of two instances removes the changes of the other instance, for example a recent file. The recovery copies already allow for two instances.
-  3. **The row of a sorted grid.** The review reported that `DataGridPersistScrollBehavior` counts the rows of `ItemsSource` to find the first row on the screen. With a sort in the grid, the order is different, and a change of the tab then shows a different row. The behavior does this count at each layout pass.
 
-- [ ] **Wait for a signal, and not for a time, in the tests** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
+- [ ] <a id="t078"></a>**T078. Wait for a signal, and not for a time, in the tests** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   Some tests wait for a fixed time and then make an assertion. On a slow computer, such a test fails with no defect, or it passes with no check. The harness of the server says that a test can stop for more than one minute (`RunningServer`). This occurs when the other test projects run at the same time. Six groups:
 
   1. **The server is full.** Ten sites wait 250 ms after a request starts, and then they expect 503 (`s_Settle` in `JobServerTests`, `JobClientTests` and `OpenApiContractTests`, and a delay in `ProjectEndpointsJobStatusTests`). `RunningServer.ApiRequests` already counts the requests that are past the limiter. Wait for that number.
   2. **A command.** Nine sites poll for the result of a command, for as long as 60 s. Two tests wait 200 ms or 300 ms and then say that nothing happened (`ScenarioChartManagerViewModelTests`, `SimulationChartManagerViewModelTests`). Each command is a `ReactiveCommand`, and `ProjectScenarioManagerLoadFailureTests` already awaits one. Await the command.
-  3. **A thread that must wait.** Four assertions wait 250 ms or 300 ms and then say that a different thread is not complete (`CoreViewModelOffLockTests`, `TrackerRevisionTests`, `ProjectRecoveryTests`, `PlanGraphTests`). They also pass when that thread did not start. First wait for a signal that the thread started.
+  3. **A thread that must wait.** Three assertions wait 250 ms or 300 ms and then say that a different thread is not complete (`CoreViewModelOffLockTests`, `TrackerRevisionTests`, `PlanGraphTests`). They also pass when that thread did not start. First wait for a signal that the thread started.
   4. **The clock.** `JobClientLimitsTests` waits 30 s in each run. `ProgramCancellationTests` cancels after 3 s, and it does not make sure that the simulation started. Give `JobClient` its times as parameters, and cancel when the job reports progress.
   5. **The UI tests.** `ApplicationDriver.SettleAsync` waits until `IsBusy` is false for 150 ms. `IsBusy` is a signal for the UI only ([ARCHITECTURE](ARCHITECTURE.md#8-isbusy-versus-isbulkupdating)). Use the settled signal of section 9.
   6. **A free port.** `JobServerStartTests.FreePort` finds a free port and closes it, and the server binds the port later. A different process can take the port between the two. Let the server bind port 0, and read the port from its log.
 
-  The review read the sites of groups 1 to 6. Nobody saw one of them fail.
+  The review read the sites of groups 1 to 6. On 2026-12-04, one of them failed in a run of the pre-commit hook: the check of `ProjectRecoveryTests` in group 3. Its delay needed a free thread of the pool, and with no free thread, the end stopped at its own limit of 5 s first. That test now watches the end on a thread of its own with a blocking wait on an event, and it left group 3. To get such a failure each time, give the test host a fixed pool with a runsettings file: `DOTNET_ThreadPool_ForceMinWorkerThreads` and `DOTNET_ThreadPool_ForceMaxWorkerThreads` in `RunConfiguration/EnvironmentVariables`. For that test, 4 threads gave the failure.
 
-- [ ] **Read the answer of the server after a send that fails, in `zpp --server`** *(2026-11-28, from the release checks of 0.11.0-beta.3 in WSL)*
+- [ ] <a id="t077"></a>**T077. Read the answer of the server after a send that fails, in `zpp --server`** *(2026-11-28, from the release checks of 0.11.0-beta.3 in WSL)*
 
   At the time limit of a job, the server answers 503 while the client can still send the body. After the answer, the server reads the rest of the body and drops it, for 5 s at most (a fixed time of Kestrel). Then the server closes the connection. A client that still sends after these 5 s gets a reset. `zpp --server` then says "could not reach the server" and not the reason of the server. An experiment in WSL showed this for an upload of 12 parts of 1 KB, 1 s apart, with and without `Expect: 100-continue`.
 
   Let `JobClient` read the answer after a send that fails, and show the reason of the server. Add a test with an upload that continues for more than 5 s after the answer.
 
-- [ ] **Throw at each step of a load in the tests of a load that fails** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
+- [ ] <a id="t076"></a>**T076. Throw at each step of a load in the tests of a load that fails** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   ARCHITECTURE section 7 rule 16 says that a load that fails changes nothing, and that a load can fail at each of its steps. This rule protects against a loss of data. The tests throw at three places: at two changes of `ArrowGraphEdgeRoutingMode` (`RoutingModeFault`), and at a null list of the dependent activities. For "nothing changed", they compare three values of each scenario: the number of the activities, the number of the resources and the routing mode (`ProjectScenarioManagerLoadFailureTests`).
 
@@ -106,20 +202,20 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   Add a theory that counts the raises of a load that works. For each number, it then throws at that raise, and it compares all of the saved scenario with the original. `ProjectRecoveryTests` already compares projects in this way. The review read the tests. Nobody changed the application to see if a test finds the defect.
 
-- [ ] **Do two smaller things for the tests** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
+- [ ] <a id="t075"></a>**T075. Do two smaller things for the tests** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   1. **A server that stops.** `JobServer` gives a stopped server the time limit of a job to complete its jobs (`HostOptions.ShutdownTimeout`). No test stops a server that has a job in progress.
   2. **Copies of the harness.** The review counted 22 private `Harness` classes. Seven files construct `MainViewModel` with its 11 arguments, and three files make a certificate that signs itself. The copies are no longer the same: the harness of `MainViewModelStartTests` does not dispose the main view model. Make one harness for the main view model and one set of helpers for the server tests, in small steps.
 
-- [ ] **Let the release workflow check CI, and decide on provenance and signatures** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
+- [ ] <a id="t074"></a>**T074. Let the release workflow check CI, and decide on provenance and signatures** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
-  Since 0.11.0-beta.3, `release.yml` gives `contents: write` only to the job `create-release`. A first job checks the name of the tag against SemVer, and each script gets the name through the environment. The release is a draft until each file is there, and `SHA256SUMS.txt` has the SHA-256 checksum of each file. The tag of beta.3 is the first run of these changes. Three things remain:
+  Since 0.11.0-beta.3, `release.yml` gives `contents: write` only to the job `create-release`. A first job checks the name of the tag against SemVer, and each script gets the name through the environment. The release is a draft until each file is there, and `SHA256SUMS.txt` has the SHA-256 checksum of each file. The tag v0.11.0-beta.3 was the first run of these changes, on 2026-11-29. Each of the 9 jobs passed, and the release has the 14 archives and `SHA256SUMS.txt`. Each line of `SHA256SUMS.txt` is equal to the digest that GitHub gives for its file. Three things remain:
 
-  1. **No test.** The workflow runs no test, and it does not make sure that CI passed for the commit of the tag. A tag on any commit makes a release.
+  1. **The check of CI.** The workflow runs no test itself. Its job `check-ci` asks the API for the runs of `ci.yml` for the commit of the tag, and the build jobs start only when one of these runs passed. A run of a push to `develop` or `master` counts, and so does a run of a pull request that has this commit as its head. When no run passed, the job fails and lists the runs of the commit, and after CI passes, you run the release jobs again. Nobody saw this job run on GitHub: the tag of 0.11.0-rc.1 is its first run. The job decides in `python3` with only its standard library. Its script, taken from `release.yml` by a YAML parser, gave the expected result in WSL for ten answers of a stand-in for `gh`, errors included.
   2. **Provenance and signatures.** A release has no attestation of the build. The programs for Windows and the MSI have no signature. The programs for macOS have only the signature that the SDK makes. An attestation needs a new pinned action and the permissions `id-token` and `attestations`. A signature costs money, and the maintainer decides.
-  3. **A run that fails.** A run that fails after it makes the draft leaves the draft in the list of the releases. A second run for the same tag then probably makes a second draft. Delete the first draft before a second run. Nobody ran the workflow after these changes.
+  3. **A run that fails.** A run that fails after it makes the draft leaves the draft in the list of the releases. A second run for the same tag then probably makes a second draft. Delete the first draft before a second run. The only run after these changes passed. Thus, nobody saw a run that fails after it makes the draft, and nobody tested a second run for the same tag.
 
-- [ ] **Make sure that the MSI does not repair itself for a second user** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
+- [ ] <a id="t073"></a>**T073. Make sure that the MSI does not repair itself for a second user** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   The MSI installs for the computer. Its component `DesktopShortcut` has a registry value below `HKCU` as its key path. The start menu has an advertised shortcut (`Advertise="yes"`). For a user who did not install the product, the key path is not there. Windows Installer then usually starts a repair when that user starts the advertised shortcut. It asks for the MSI file if it cannot find the file.
 
@@ -127,34 +223,21 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   *(2026-11-23)* The maintainer decided to do this check at the install of the final release, and to change the components only if the repair starts.
 
-- [ ] **Keep the notices of the other parties current** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
+- [ ] <a id="t072"></a>**T072. Keep the notices of the other parties current** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   Since 0.11.0-beta.3, `THIRD-PARTY-NOTICES.txt` at the root of the repository gives the license and the copyright of each package that the two programs ship. It also has the texts of the licenses and the notices of the packages. The build copies it next to each program, and the MSI installs it. The dialog "About" names it. The script `pkg/notices/make-notices.py` makes it (refer to [The notices of the other parties](BUILDING.md#the-notices-of-the-other-parties)). Three things remain:
 
   1. **The packages of the desktop application.** `ThirdPartyNoticesTests` compares the file with the `deps.json` file of `zpp` only, because no test project has the build of the desktop application. Thus, the file can lack a package that only the desktop application ships, and no test fails.
   2. **The texts that are not from a file.** The text of the MS-PL (Svg.Custom) is the published text, written into the script, because no file on the computer had it. The copyright of MSAGL and of Inter is from their projects, because the packages do not give it. Read these against the projects.
-  3. **The LGPL of MPXJ.** The license of MPXJ.Net is the LGPL 2.1 or later. A release puts it into one file with the program (`PublishSingleFile`). The LGPL asks that a user can change the library and use the program with the changed library. The review did not decide if a single file permits this, and this entry is not legal advice.
+  3. **The LGPL of MPXJ.** The license of MPXJ.Net is the LGPL 2.1 or later. A release puts it into one file with the program (`PublishSingleFile`). The LGPL asks that a user can change the library and use the program with the changed library. The review did not decide if a single file permits this, and this entry is not legal advice. *(2026-12-02)* The maintainer decided to keep the single file.
 
-- [ ] **Do four smaller things for the build and the packages** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
+- [ ] <a id="t071"></a>**T071. Do three smaller things for the build and the packages** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   1. **The MSIX manifests.** Both manifests name the device family `Windows.Universal`, which is not correct for a desktop application with full trust. `MaxVersionTested` is 10.0.14393.0, and the packaging projects give 10.0.19041.0 as the minimum. The `.wapproj` files also keep configurations for 32-bit ARM, which .NET 10 does not have, and package references in a comment.
   2. **`build-msix.ps1`.** With `-Sign`, the script does not make sure that the bundle has a signature.
   3. **The dependencies of Spectral.** The step for Spectral in `ci.yml` pins the tool, but `npx` gets the newest dependencies of the tool at each run.
-  4. **The line endings.** `.gitattributes` asks for LF in the repository, and `.editorconfig` asks for CRLF. On 2026-11-21, 143 files were CRLF in the index, and 1,161 were LF. A tool that follows `.gitattributes` changes each line of a CRLF file. Decide the rule. Then make all the files agree in one commit, and name that commit in `.git-blame-ignore-revs`. *(2026-11-23)* The maintainer decided on LF, in the repository and in `.editorconfig`. Make the change in one commit on `develop` after the merge of beta.3, when no other branch is open.
 
-- [ ] **Read only the kept result of a formula in the import of a workbook** *(2026-11-20, from the review of 0.11.0-beta.2)*
-
-  `XlsxWorkbookReader.Convert` reads `cell.Value`. For a formula that has no kept result in the file, ClosedXML 0.105.1 then calculates the formula. It also calculates each other formula of the workbook that has no kept result, on each sheet. One formula in a cell under a title starts this work. The other formulas can be in a sheet that the import does not read.
-
-  The three bounds of the reader (the size of the parts, the rows and the cells) do not see this work. All of it is in one read of a cell. Thus, the stop between two rows and the time limit of a job do not end it. The import of the desktop application reads a workbook in the same way.
-
-  A run with the Release build of `zpp` measured this. The workbook was `docs/assets/sample.xlsx` with a formula in `General!A2`, and with a new sheet of formulas `SUM(C1:CV20000*1)`. The file had 94 KB. The import took 1.4 s with no formula in the new sheet, 3.6 s with 20 formulas and 7.0 s with 60. That is about 0.1 s for each formula. With no formula in `General!A2`, the 20 formulas added no time.
-
-  Each of these imports ended with one problem, because the formula in `General!A2` gives a number and not a date. Nobody ran a formula over a full sheet, which has about 50 times the cells, or a workbook with thousands of formulas.
-
-  Read only the kept result (`CachedValue`), and report a formula that has none as a problem of its cell. `XlsxScenarioImportContractTests` says today that the import calculates such a formula. Thus, this changes the contract of the import, and the maintainer decides. A second choice is to refuse a workbook that has a formula with no kept result.
-
-- [ ] **Do not let a slow download hold a place of a job** *(2026-11-20, from the review of 0.11.0-beta.2)*
+- [ ] <a id="t069"></a>**T069. Do not let a slow download hold a place of a job** *(2026-11-20, from the review of 0.11.0-beta.2)*
 
   `ProjectEndpoints.CompileAsync` and `ListScenariosAsync` write the answer inside the endpoint (`answer.Result.ExecuteAsync`). The limiter of the jobs frees the place of a job only after the endpoint returns. Thus, a client that reads a large answer slowly holds the place after the job ended. Only the minimum data rate of Kestrel for an answer bounds this time.
 
@@ -162,7 +245,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   Free the place when the job ends, before the write of the answer. A second choice is a time limit for the write.
 
-- [ ] **Do the checks of the dates in the application** *(2026-11-20, from the review of 0.11.0-beta.2)*
+- [ ] <a id="t068"></a>**T068. Do the checks of the dates in the application** *(2026-11-20, from the review of 0.11.0-beta.2)*
 
   `PlanCheck` refuses a project file whose start is outside its range of dates. It also refuses a constraint date or a target date that is too far from the start. Since 0.11.0-beta.3, the import of a workbook does the same checks of the dates at its cells (`PlanDateCheck`). This is true for `zpp`, the server and the application. Nobody tried a date that makes the calendar count for a long time.
 
@@ -172,21 +255,15 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   Decide if the application does the checks of the dates of `PlanCheck` at the load of a file too.
 
-- [ ] **Do three smaller things from the review of 0.11.0-beta.2** *(2026-11-20, from the review of 0.11.0-beta.2, changed 2026-11-22)*
+  *(2026-12-02)* The maintainer decided that the application does the checks of the dates of `PlanCheck` at the load of a file too.
+
+- [ ] <a id="t067"></a>**T067. Do three smaller things from the review of 0.11.0-beta.2** *(2026-11-20, from the review of 0.11.0-beta.2, changed 2026-11-22)*
 
   1. **The name of the temporary file.** `FileStreamHelper.Write` always uses `<name>.tmp` next to the target, and the copy in Zametek.Graphs.Avalonia does the same. It writes over a file with that name, and it deletes the file at the end. A test pins this for a temporary file that an earlier write left. A file of the user with that name gets the same result. Decide if the name must be one that only the application makes. *(2026-11-23)* A second case for the same decision: two writes of one file at the same time, for example from two instances. The second write cannot open the temporary file, and `Write` then writes into the target directly. The review reported the result on Linux and macOS: the first write then puts its file in the place of the target. The file then does not have the content of the second write. A name for each write removes this case too.
   2. **A value in `zpp-serve.json` that is not a number.** The check for a name that is not a limit reads only the names of the first level. The review reported that `{"MaxJobs": {"value": 2}}` thus passes, and that the server starts with the default. Nobody ran this.
   3. **Writes to the disk on the UI thread.** `FileStreamHelper.Replace` flushes to the disk, and it can wait for 2 s for a file that a program holds. `SettingService` calls it on the thread of each setter. `RecoveryStore.WriteCopyAsync` calls it under its lock, on the UI thread for a copy after an open or after an exception. `FileStreamHelper.SaveAsync` does the same write on a pool thread. Nobody measured a delay.
 
-- [ ] **Decide what a save does with a file that has a second name** *(2026-11-18, from the save by way of a temporary file)*
-
-  Since 0.11.0-beta.2, a save writes a temporary file and puts it in the place of the target ([ARCHITECTURE](ARCHITECTURE.md#11-the-engine-the-pattern-at-its-extreme)). A file can have two names in one file system (a hard link). After a save to one name, the other name keeps the old content. Before, a save changed both, because it wrote in place.
-
-  The application does not see that a file has a second name: .NET gives no count of the names of a file. A check needs a call of the system on each platform. Decide if such a file gets a save in place.
-
-  The save also gives the file to the user who saves it, on Linux and macOS: the new file is a file of that user. A save in place kept the owner of the file. Nobody made such a case to see the result.
-
-- [ ] **Find where an exception of a `DispatcherTimer` goes** *(2026-11-18, from the check of the handler for exceptions that nothing handles)*
+- [ ] <a id="t065"></a>**T065. Find where an exception of a `DispatcherTimer` goes** *(2026-11-18, from the check of the handler for exceptions that nothing handles)*
 
   Since 0.11.0-beta.2, `UnhandledErrorHandler` takes an exception of the UI thread, and one that leaves a command or a subscription of ReactiveUI. It keeps a recovery copy, tells the user, and ends the application ([ARCHITECTURE](ARCHITECTURE.md#14-the-recovery-copy)).
 
@@ -194,19 +271,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   Find where Avalonia 12.1.3 puts the exception of a timer, and give it to the handler. Do the same check for a timer of the thread pool.
 
-- [ ] **Tell the users about the recovery copies in the wiki** *(2026-11-18, from the recovery copy of the desktop)*
-
-  Since 0.11.0-beta.2, the desktop keeps a recovery copy of a plan with changes, every 5 minutes and before it ends after an exception. The next start asks about a copy that a run left. The menu "Settings" has the item "Keep a Recovery Copy". The copies are in the folder `recovery`, next to the settings and the logs (`.zametek/projectplan.net` in the folder of the user). The wiki does not say this.
-
-  The time between two copies is 5 minutes, and no setting changes it. Decide if a user needs to change it.
-
-- [ ] **Run Reset Layout and Save Layout on the UI thread** *(2026-11-14, from the review of `src`)*
-
-  `ResetLayoutAsync` and `SaveLayoutAsync` of `MainViewModel` call `ResetLayout` and `SaveLayout` through `Task.Run`. On the pool thread, `ResetLayout` holds `m_Lock` of `MainViewModel`. Under the lock, it closes the dock layout, sets `Layout`, starts the new layout and calls `DataGridLayoutManager.ResetDataGridModels()`. Each reset action is `DataGridPersistLayoutBehavior.ResetDataGridModel`, which calls `Dispatcher.UIThread.Invoke` and waits. The setters of `ShowDates` and `UseClassicDates`, and `CloseLayout`, take the same lock on the UI thread. If the UI thread waits for the lock at that moment, the two threads wait for each other, and the application stops.
-
-  The two methods also use Dock objects off the UI thread. `ResetActions` is a plain list, and the UI thread changes it when a grid attaches or detaches. Call the two methods on the UI thread, without `Task.Run`. Then the lock is not necessary around the Dock calls. The Debug assertion of the entry "Add a Debug assertion for the locks that the application holds when it announces a change" finds this site. Nobody reproduced the deadlock.
-
-- [ ] **Do not read `OrderableActivities` on the thread of a compile** *(2026-11-14, from the review of `src`)*
+- [ ] <a id="t063"></a>**T063. Do not read `OrderableActivities` on the thread of a compile** *(2026-11-14, from the review of `src`)*
 
   `PlanGraph.SetDisplayOrders()` reads `OrderableActivities` by index, and it sets the `DisplayOrder` of each activity. Its caller holds the lock of the core. The thread is the one that takes the snapshot for a compile, or the one that builds a save.
 
@@ -216,24 +281,24 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   **A third caller** *(2026-11-20, from the review of 0.11.0-beta.2, changed 2026-11-21)*. Since 0.11.0-beta.2, the recovery copy reads the order of the view on a pool thread, every 5 minutes while the plan has changes. It uses `PlanGraph.ReadDisplayOrders`, which writes no `DisplayOrder`. A read that the view stops, because the view became shorter, gives no places, and the copy then has the places of the last compile. A read during a drag can still give a wrong order in the copy. When the UI thread publishes the order as an array, let `ReadDisplayOrders` read the array too.
 
-- [ ] **Raise the properties of `DateTimeCalculator` after the release of its lock** *(2026-11-14, from the review of `src`)*
+- [ ] <a id="t062"></a>**T062. Raise the properties of `DateTimeCalculator` after the release of its lock** *(2026-11-14, from the review of `src`)*
 
   The setters of `NonWorkingDayMode`, `DisplayMode`, `ProjectStart`, `NonWorkingDaysStart` and `NonWorkingDaysFinish` call `RaiseAndSetIfChanged` inside `lock (m_Lock)`. ARCHITECTURE §7 rule 6 forbids this shape, and the list of the entry about the surgery for rule 6 does not have these sites. The compile, the chart builds and the UI thread take the same lock in `AddDays` and `CountDays`. An observer of one of these properties that waits for a lock of another of those threads makes a cycle.
 
   The review found no such cycle. Set the field under the lock, and raise after the release. The Debug assertion finds these sites too.
 
-- [ ] **Arm the tracked metrics without a check of `IsBusy`** *(2026-11-14, from the review of `src`)*
+- [ ] <a id="t061"></a>**T061. Arm the tracked metrics without a check of `IsBusy`** *(2026-11-14, from the review of `src`)*
 
   Two subscriptions of `ProjectScenarioManagerViewModel` deliver on the task pool: `m_AreScenariosDisplayedSub` and `m_MetricsSub`. Each one sets `IsReadyToReviseTrackedMetrics` only when `IsBusy` is false. `IsBusy` is a counted scope for the UI, and nothing arms the revision again when the scope ends. If a delivery comes while the manager is busy, the application drops it. The scenario chart can then show the metrics from before the change, until another site arms the revision. Nobody reproduced this.
 
   The cascades of the core use `IsBulkUpdating` and `MuteWhile` for this purpose. Find what the check protects. Then replace it with these two, or arm again at the end of the busy scope.
 
-- [ ] **Do two smaller things for input that is not trusted** *(2026-11-14, from the review of `src`)*
+- [ ] <a id="t060"></a>**T060. Do two smaller things for input that is not trusted** *(2026-11-14, from the review of `src`)*
 
   1. **The dock layout.** `MainViewModel.RestoreLayout` gives `DockLayout.json` to the `DockSerializer` of `Dock.Serializer.Newtonsoft`. The review reported that this serializer reads type names from the file, with no binder. Nobody confirmed this in the source code of the package. The file is in the settings folder of the user, and thus the risk is low. If the report is correct, do a check of the type names against the types of Dock before the read.
   2. **The MS Project reader.** `MicrosoftProjectFileImporter` uses `UniversalProjectReader`, which finds the format from the contents of the file. It reads many formats that the import dialog does not offer. Use a reader for the one format, if MPXJ.Net has one. If it has none, do a check of the first bytes of the file before the read.
 
-- [ ] **Change a day number to a date for a chart without a count from the project start** *(2026-11-14, from the review of `src`)*
+- [ ] <a id="t059"></a>**T059. Change a day number to a date for a chart without a count from the project start** *(2026-11-14, from the review of `src`)*
 
   `DateTimeCalculator.AddNonWorkingDays` goes one day at a time from its start date, and it counts the working days under the lock of the calculator. `ChartHelper.CalculateChartStartTimeXValue` calls `AddDays` from the project start for each point, when the chart shows dates. `ResourceChartManagerViewModel` calls it for each resource on each day, and two times in the Block style. Thus, the steps for each resource grow with the square of the days. For example, 500 resources and 300 days give about 45 million steps for one build of the chart.
 
@@ -241,25 +306,27 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   Make the dates of day 0 to the last day one time for each build, with one count, and read them by index. The calculator can also keep such a table, and clear it with the cache of non-working days.
 
-- [ ] **Raise each compiled property of an activity one time for each publish** *(2026-11-14, from the review of `src`)*
+- [ ] <a id="t058"></a>**T058. Raise each compiled property of an activity one time for each publish** *(2026-11-14, from the review of `src`)*
 
   `ManagedActivityViewModel.SetCompiledValues` sets `EarliestStartTime`, `LatestFinishTime` and `FreeSlack`. Each setter raises without a comparison, with 11, 11 and 6 calls of `RaisePropertyChanged`. That is 28 calls for each activity at each publish of a compilation, also when no value changed. Each of the four dependency strings gets three calls. For 985 activities, one publish makes about 27,600 calls, and the grid reads each bound cell again.
 
   Compare the values first, collect the names, and raise each name one time after the three writes. Measure the publish on `docs/assets/erp-migration.zpp` before and after the change.
 
-- [ ] **Do not make a model of each activity for each booked day at each revision of the trackers** *(2026-11-14, from the review of `src`)*
+- [ ] <a id="t057"></a>**T057. Do not make a model of each activity for each booked day at each revision of the trackers** *(2026-11-14, from the review of `src`)*
 
   `ResourceTrackerSetViewModel` makes one `ResourceActivitySelectorViewModel` for each day that a resource has a tracker. Each selector has its own subscription to `TrackersRevision` of the core. At each revision, `ReviseTrackers()` of each selector makes a `ResourceActivityTrackerModel` for each activity of the plan. Then it compares them with its list. `PublishLists` keeps the arrays of a list that did not change, but the selector makes the models first. For example, 985 activities and 2,000 such days give about two million objects for each revision.
 
   Let one owner make the list of the ids and the names one time for each revision, and let each selector read it. Then one subscription is enough. Nobody measured this.
 
-- [ ] **Decide if a chart or a graph that is not on the screen must build after each compilation** *(2026-11-14, from the review of `src`)*
+- [ ] <a id="t056"></a>**T056. Build a chart or a graph only when its tab shows, and before each export** *(2026-11-14, from the review of `src`)*
 
   Each chart manager builds its plot when `CompilationOutputRevision` changes (for example `m_BuildGanttChartPlotModelSub`). Each graph manager asks for a new layout when `ArrowGraph` or `VertexGraph` changes (`m_RebuildSub`). No subscription asks if its tab shows. Thus, the MSAGL layout of the two graphs and the plots of the charts run after each edit. They also run when the user sees only a grid.
 
   A build on demand needs a mark that says that the output is stale. It also needs a build when the tab becomes active, and before each export. `zpp` and the server build all that a job asks for, so they do not change. Measure the builds on `docs/assets/erp-migration.zpp` first. Nobody measured them.
 
-- [ ] **Measure the smaller costs that the review reported** *(2026-11-14, from the review of `src`)*
+  *(2026-12-02)* The maintainer decided to do this with no measurement first. A chart or a graph builds when its tab shows, and before each export.
+
+- [ ] <a id="t055"></a>**T055. Measure the smaller costs that the review reported** *(2026-11-14, from the review of `src`)*
 
   The review reported these costs from the source code. Nobody read these sites a second time, and nobody measured them. Measure before a change.
 
@@ -269,40 +336,63 @@ This file lists the maintainer-internal engineering intents that must version wi
   4. The save of a workbook holds some copies of it in memory (`XlsxWorkbookWriter`). The server holds each output of a job in memory until the answer (`OutputResponse`). *(2026-11-23)* An example for the measurement: a chart can have the format `Bmp`, and the default maximum size of a chart is 5000 by 5000. Such an image has about 100 MB with no compression. A job can ask for more than one such chart.
   5. The SVG export of a chart takes one lock for the whole process, on each operating system (`ScottPlotImageExporter`). Thus, the jobs of `zpp serve` that export SVG charts wait for each other.
 
-- [ ] **Make a compiler warning stop the build** *(2026-11-14, from the review of `src`)*
+- [ ] <a id="t054"></a>**T054. Make a compiler warning stop the build** *(2026-11-14, from the review of `src`)*
 
-  The hook and CI do `dotnet format style` and `dotnet format analyzers` with `--verify-no-changes`, and then a plain `dotnet build`. No project sets `TreatWarningsAsErrors`, `AnalysisLevel` or `EnforceCodeStyleInBuild`, and `Directory.Build.props` does not set them either. Thus, a warning of the compiler, for example a nullable warning, does not stop a commit. On 2026-11-03, f52cd6cb added a CS8600 to a test, and 2d37e6fa removed it.
+  The hook and CI do `dotnet format whitespace`, `dotnet format style` and `dotnet format analyzers` with `--verify-no-changes`, and then a plain `dotnet build`. No project sets `TreatWarningsAsErrors`, `AnalysisLevel` or `EnforceCodeStyleInBuild`, and `Directory.Build.props` does not set them either. Thus, a warning of the compiler, for example a nullable warning, does not stop a commit. On 2026-11-03, f52cd6cb added a CS8600 to a test, and 2d37e6fa removed it.
 
   The comment in `ci.yml` says that `/WarnAsError` is off because of NU1903 for `System.Security.Cryptography.Xml` 8.0.2. On 2026-11-14, `dotnet list package --vulnerable --include-transitive` found no vulnerable package in a project, and the restore now takes version 10.0.11 of that package. Thus, the reason is probably gone.
 
   Add `TreatWarningsAsErrors` to `Directory.Build.props`, or pass `-warnaserror` in the hook and in CI. List the warnings that must stay warnings. They are the IKVM warnings of the projects that reference MPXJ, and the one SDK warning of the Browser head (`NativeFileReference`). Build Debug and Release first, and read what each build gives.
 
-- [ ] **Keep the versions of the packages in one file, and let Dependabot watch NuGet** *(2026-11-14, from the review of `src`)*
+- [ ] <a id="t053"></a>**T053. Keep the versions of the packages in one file, and let Dependabot watch NuGet** *(2026-11-14, from the review of `src`)*
 
   Each project file gives the versions of its packages. Avalonia and ReactiveUI.Avalonia are in six project files each. A bump must change each file, and nothing stops two projects with two versions. No lock file exists, and thus a restore can take another transitive version on another day. `dependabot.yml` watches only `github-actions`.
 
-  Add `Directory.Packages.props` (central package management). Then decide about lock files (`RestorePackagesWithLockFile`) for the programs. Add the `nuget` ecosystem to Dependabot, with `ignore` rules for the packages that the repository holds on purpose. These are Dock (after 12.1.0.6, it needs ReactiveUI 26), SkiaSharp 4 and Svg.Skia from 5.2 (they break Linux), `Microsoft.Extensions.*` 11 and xunit v3.
+  Add `Directory.Packages.props` (central package management). Then decide about lock files (`RestorePackagesWithLockFile`) for the programs. Add the `nuget` ecosystem to Dependabot, with `ignore` rules for the packages that the repository holds on purpose:
 
-  On 2026-11-14, the packages that follow were behind, and the review knows no reason to hold them. Each line gives the version in use, and then the newest version. Do a check of each one before a bump.
+  - Dock after 12.1.0.6, because it needs ReactiveUI 26.
+  - ReactiveUI.Avalonia after 12.1.2, because each newer version needs a newer ReactiveUI. Version 12.1.6 needs ReactiveUI 26.0.1. Version 12.1.7 needs ReactiveUI 27.0.0 and Splat 22.0.1. Versions 12.1.8 and 12.1.9 need ReactiveUI 28.0.0.
+  - SkiaSharp 4 and Svg.Skia from 5.2, because they break Linux.
+  - Svg.Controls.Skia.Avalonia after 12.0.0.13, because 12.0.0.14 needs Svg.Skia 5.2.0. From 12.0.0.15, it also adds the SkiaSharp 4 native assets for Linux. *(2026-12-03)* The maintainer decided that this hold stays when Avalonia moves to 12.2 (T098).
+  - Avalonia 12.2, for 0.11.0. Version 12.2.0 is from 2026-11-23, and 12.2.1 is from 2026-12-01. Dock 12.2.0 and Xaml.Behaviors.Avalonia 12.2.0 need Avalonia 12.2, and thus they go with it. Svg.Controls.Skia.Avalonia 12.2.0 also needs Avalonia 12.2, but the hold above keeps it out. *(2026-12-03)* T098 is the upgrade, and it gives the packages that move together.
+  - `Microsoft.Extensions.*` 11 and xunit v3.
 
-  - Avalonia 12.1.3 (12.1.6) and ReactiveUI.Avalonia 12.1.2 (12.1.6).
+  On 2026-11-14, the packages that follow were behind, and the review knows no reason to hold them. Each line gives the version in use, and then the newest version that the holds above let the repository take. Do a check of each one before a bump.
+
   - Irihi.Ursa 2.2.0 (2.3.1) and Xaml.Behaviors.Avalonia 12.0.7 (12.1.5).
-  - DynamicData 9.4.33 (9.5.0) and Splat.Autofac 20.2.0 (21.0.0).
-  - MPXJ.Net 16.9.0 (16.11.0) and Ical.Net 5.2.3 (5.2.4).
-  - JsonSchema.Net 9.4.0 (9.7.0) and MessageBox.Avalonia 12.0.0 (12.1.0).
-  - Svg.Controls.Skia.Avalonia 12.0.0.13 (12.0.0.17).
+  - DynamicData 9.4.33 (9.5.0) and Splat.Autofac 20.2.0 (21.0.0, because 22 needs Splat 22).
+  - Ical.Net 5.2.3 (5.2.4).
+
+  *(2026-12-02)* For 0.11.0-rc.1, Avalonia moves to 12.1.6, MessageBox.Avalonia to 12.1.0 and MPXJ.Net to 16.11.0. These are the newest versions of their lines, and thus the list does not give them now. `Microsoft.Extensions.*` moves to 10.0.15. The list had two wrong lines: ReactiveUI.Avalonia and Svg.Controls.Skia.Avalonia have reasons to hold, and the list of holds above now gives them. ReactiveUI.Avalonia 14.7.1 is not a newer version. It is an old numbering for Avalonia 11 (it needs Avalonia 11.0.0 and ReactiveUI 19.4.1), and nuget.org marks it as deprecated.
+
+  *(2026-12-02)* LateApexEarlySpeed.Json.Schema 5.0.0 (BSD-3-Clause) replaces JsonSchema.Net in the tests, because the licence of JsonSchema.Net from 9.0.0 (OSMFEULA.txt) asks for the Open Source Maintenance Fee.
 
   *(2026-11-23)* This list had Markdown.Avalonia.SyntaxHigh 11.0.3 (12.0.2). Nothing used that package, and 0.11.0-beta.3 removes the reference.
 
   *(2026-11-23)* Since 0.11.0-beta.3, `nuget.config` sends each package to nuget.org. `THIRD-PARTY-NOTICES.txt` gives the version of each package, and thus a bump also changes that file. Refer to the entry "Keep the notices of the other parties current".
 
-- [ ] **Build and test on Windows in CI, and collect the coverage** *(2026-11-14, from the review of `src`)*
+- [ ] <a id="t098"></a>**T098. Upgrade to Avalonia 12.2 and Dock 12.2** *(2026-12-03, from the roadmap)*
+
+  Until 2026-12-03, this upgrade was only a hold in T053. Avalonia 12.2.0 came out on 2026-11-23, and 12.2.1 on 2026-12-01. The repository uses Avalonia 12.1.6, Dock 12.1.0.6, ReactiveUI 24.2.0 and Splat 21.0.0. These packages move together:
+
+  - Avalonia and its other packages, to 12.2.1. Avalonia.Skia 12.2.1 still uses SkiaSharp 3.119.4.
+  - Dock, to 12.2.0, which needs Avalonia 12.2.0. On .NET 10, Dock.Model.ReactiveUI 12.2.0 needs ReactiveUI 28.0.0.
+  - ReactiveUI, to 28.0.0, which needs Splat 22.0.1 and ReactiveUI.Primitives 10.2.3. ReactiveUI.Avalonia has no version 12.2. Its newest version, 12.1.9, needs ReactiveUI 28.0.0. Splat.Autofac moves to 22, which needs Splat 22.
+  - Xaml.Behaviors.Avalonia and Xaml.Behaviors.Interactions.DragAndDrop.DataGrid, to 12.2.0, which needs Avalonia 12.2.0.
+
+  Svg.Controls.Skia.Avalonia 12.2.0 needs Avalonia.Skia 12.2.0, Svg.Skia 5.2.4 and SkiaSharp.NativeAssets.Linux 4.151.1. Version 12.2.0.1 needs the same native assets and Svg.Skia 5.2.5. A hold of T053 keeps Svg.Skia from 5.2 and SkiaSharp 4 out of the repository, because they break Linux. The repository uses version 12.0.0.13. Its package asks only for Avalonia.Skia 12.0.0 or later and Svg.Skia 5.1.1 or later. Thus, NuGet accepts it next to Avalonia 12.2.
+
+  *(2026-12-03)* The maintainer decided to keep Svg.Controls.Skia.Avalonia 12.0.0.13 with Avalonia 12.2. The trial of this pair is the first step of the upgrade: the build, and the tests on Windows and on Linux. If the trial fails, stage 3 of [the roadmap](ROADMAP.md) stops, and the maintainer decides again. Nobody did the trial.
+
+  Dock changes how a tab floats and how it keeps a view, and the faults of 2026-12-02 were there (81800e8e and f08311c0). Thus, do the checks of the floating tabs and of the grids in the built application again. T094 lists the behaviors of a grid that Dock keeps. Also examine the Browser head again. The versions and the dependencies are from nuget.org on 2026-12-03. The work is medium to large.
+
+- [ ] <a id="t052"></a>**T052. Build and test on Windows in CI, and collect the coverage** *(2026-11-14, from the review of `src`)*
 
   `ci.yml` has one job, on `ubuntu-24.04`. The desktop ships for Windows, and the hook on the computer of the maintainer is the only gate on Windows. Thus, CI does not test the things that differ there. Examples are the MS Project import through IKVM, the sharing of open files, the fonts and the paths with a backslash. The test projects reference `coverlet.collector`, but no step collects coverage. Thus, nobody knows which lines the tests do not reach.
 
   Add a job on Windows. The entry "Package `zpp serve`" already asks for Windows, Linux and macOS, for its golden files. Collect the coverage in one job, and publish the report as an artifact. Do not make a threshold a gate at first.
 
-- [ ] **Map the paths of the XAML files in the symbols of a release** *(2026-11-14, found after the change to `ContinuousIntegrationBuild`)*
+- [ ] <a id="t051"></a>**T051. Map the paths of the XAML files in the symbols of a release** *(2026-11-14, found after the change to `ContinuousIntegrationBuild`)*
 
   A `Release` build starts each path of a C# file in the symbols with `/_/` (2e3f20cb). The XAML compiler of Avalonia writes the paths of the `.axaml` files into the symbols itself. It makes each path from the folder of the project, and it does not use `PathMap`. Thus, the symbols of a release keep the full path of each `.axaml` file on the build machine. On 2026-11-14, these were 34 files in four DLLs of the desktop application, and one file in `zpp`. Such a path shows only in a frame of compiled XAML in a stack trace.
 
@@ -310,7 +400,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   To do a check of the paths, read the documents of the embedded PDB of `Zametek.View.ProjectPlan.dll` with `System.Reflection.Metadata`. After the change, each document must start with `/_/`.
 
-- [ ] **Suggestion: make `Zametek.ViewModel.ProjectPlan` smaller** *(2026-11-14, from the review of `src`)*
+- [ ] <a id="t050"></a>**T050. Make `Zametek.ViewModel.ProjectPlan` smaller** *(2026-11-14, from the review of `src`)*
 
   On 2026-11-23, the C# files of the project had about 47,800 lines. That is about 55 % of the lines of the C# files under `src`, without the resources and the Browser head (about 86,200 lines). It holds the view models. It also holds the file formats, the Excel and MS Project imports, the services for the schedule and the metrics, and the chart exports. Four files have more than 1,600 lines: `ProjectScenarioManagerViewModel.cs` (2,764), `CoreViewModel.cs` (2,649), `MainViewModel.cs` (1,829) and `GanttChartManagerViewModel.cs` (1,815).
 
@@ -322,17 +412,21 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   ARCHITECTURE §13 says where a file goes. Change it together with a move.
 
-- [ ] **Suggestion: make the collections of the models read-only** *(2026-11-14, from the review of `src`)*
+  *(2026-12-03)* The maintainer decided to do steps 2 and 3. Step 3 comes at the start of stage 4 of the roadmap. The maintainer declined step 1.
+
+- [ ] <a id="t049"></a>**T049. Make the collections of the models read-only** *(2026-11-14, from the review of `src`)*
 
   `Zametek.Common.ProjectPlan` has 79 records. They have 74 public members that are a `List<T>` or another collection that a holder can change. The application gives these records to other threads as snapshots, but nothing stops a change. The equality of such a record compares its lists by reference, and the entry about rule 7 found a guard that this made dead. Until 0.11.0-beta.2, the build of the Gantt chart changed a set of a published activity, and ARCHITECTURE §7 rule 10 tells of a torn `HashSet`.
 
   Types such as `IReadOnlyList<T>` or `ImmutableArray<T>` make the snapshot rule a rule of the compiler. Mapperly and Newtonsoft.Json must still read and write the models. Thus, try one model first, when it changes for another reason.
 
-- [ ] **Give the controls names for a screen reader** *(2026-11-14, from the review of `src`)*
+  *(2026-12-03)* The maintainer decided to do this in stage 4 of the roadmap, with a trial on one model first.
+
+- [ ] <a id="t048"></a>**T048. Give the controls names for a screen reader** *(2026-11-14, from the review of `src`)*
 
   No `.axaml` file under `src` sets `AutomationProperties`. Thus, a button that has only an icon has no name for a screen reader, and the charts and the graphs have none. Start with the buttons that have only an icon, and take `AutomationProperties.Name` from the resources. The review reported one such button in `MainView.axaml`. The names also give a UI test a stable way to find a control.
 
-- [ ] **Bound the work after the compile** *(2026-11-13, from the stress test of 0.11.0-beta.1)*
+- [ ] <a id="t047"></a>**T047. Bound the work after the compile** *(2026-11-13, from the stress test of 0.11.0-beta.1)*
 
   Since 0.11.0-beta.1, the effort series no longer reads each activity for each resource on each day. The series of 1500 activities and 500 resources took 34 seconds and 38 GB of allocations, and it now takes 1.3 seconds and 278 MB. A job of that plan now takes 9 seconds, and not 60. The rest of this entry is from before the change. Measure it again, and then decide what to bound. A job still builds each output of the cascade two times (refer to the entry about the two compiles of a job).
 
@@ -344,7 +438,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   In the stress test, a long run of 440 jobs gave its memory back. Thus, this is probably the garbage collector, which keeps its heap. By default, the server runs as many jobs at one time as the computer has processors. Thus, on a computer with 2 processors and 8 GB, two such jobs fill the memory. Measure the job with `DOTNET_GCConserveMemory` or with a limit of the heap, together with point 5 of the entry "Package `zpp serve`".
 
-- [ ] **Stop the cache of non-working days from taking a gap as known** *(2026-11-13, found during the fix of a constraint date on a non-working day)*
+- [ ] <a id="t046"></a>**T046. Stop the cache of non-working days from taking a gap as known** *(2026-11-13, found during the fix of a constraint date on a non-working day)*
 
   `AppendNonWorkingDays` in `DateTimeCalculator` searches the non-working days of a range. Then it makes the known span reach the range. When the range does not touch the span, the days between them become known, but the method did not search them. Their non-working days then count as working days. The first fix of a constraint date on a non-working day checked the date before it counted from the project start. Then a minimum earliest start of 220 became 306.
 
@@ -352,43 +446,27 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   **A count to an earlier day** *(2026-11-23, from the review of `src`, `test` and `pkg`)*. `AddNonWorkingDays` first searches `days + 30` days from its start date. For a negative number of days, that range is after the start date and not before it. In the loop, the method makes the known span longer only when the day is at or after `NonWorkingDaysFinish`. Thus, a count to a day before the known span takes each day there as a working day. The review reported that the callers give -1 only, and that they stay at or after the project start today. Search the days before `NonWorkingDaysStart` too.
 
-- [ ] **When the schedule counts hours, store the times of a plan without an offset** *(2026-11-13, a decision of the maintainer)*
-
-  Since 0.11.0-beta.1, a date of a plan is the day that it shows, in its own offset (a70c2e1c). The schedule counts whole days, so the time of the day and the offset have no effect. The file keeps a `DateTimeOffset` for each date, and the code must not read such a value as a moment. A plain date (`DateOnly`) was another option, but it removes the time of the day, which hours need.
-
-  If the schedule counts hours one day, keep the dates and the times, and remove the offset. Store each time of the plan as the time on the clock of the plan, for example `2027-01-04T09:00:00`. Do this in one change of the version of the file, as for the entry about `Duration`. A working day of 09:00 to 17:30 then stays 09:00 to 17:30 in each time zone. A change of the clock does not move it either.
-
-  The version of the file tells the migration that the earlier times have no meaning, so it keeps only their dates. Hours that a person works on a day do not need this change, because a tracker counts them for a day. A log of work as moments, with a start and a stop from a clock, needs a time zone of the plan. The zone puts each moment on a day and an hour of the plan.
-
-- [ ] **Build with the .NET 11 SDK** *(2026-11-13, found when CI failed)*
+- [ ] <a id="t044"></a>**T044. Build with the .NET 11 SDK** *(2026-11-13, found when CI failed)*
 
   `global.json` keeps the build on .NET 10, with the newest .NET 10 SDK of the computer. On 2026-11-13, CI failed in the build of `Zametek.ViewModel.ProjectPlan`. The task `MavenReferenceItemResolve` of IKVM.Maven.Sdk 1.12.1 failed with `MSB4217` ("Task host node exited prematurely") and `MSB4027` (a disposed `MetadataLoadContext`). IKVM.Maven.Sdk runs its tasks in a task host (`TaskHostFactory`).
 
   The image of the runner, version 20261111, added the .NET 11 SDK (11.0.100), and nothing pinned the SDK. Before the move to .NET 11, find a version of IKVM.Maven.Sdk that works with the MSBuild of .NET 11, or report the problem to ikvmnet. Then change `global.json`.
 
-- [ ] **Install the MSI of the final 0.11.0 over a 0.11.0 pre-release** *(2026-11-12, do before the final 0.11.0)*
+- [ ] <a id="t043"></a>**T043. Install the MSI of the final 0.11.0 over a 0.11.0 pre-release** *(2026-11-12, do before the final 0.11.0)*
 
   Each MSI of 0.11.0 has the version 0.11.0.0: the alpha, the beta and the final release. Since 0.11.0-beta.1, `<MajorUpgrade>` in `pkg/Zametek.ProjectPlan.MsiPackager/Package.wxs` has `AllowSameVersionUpgrades="yes"`. Thus, the MSI removes an installed product of the same version. The Upgrade table of an MSI that was built from beta.1 shows it. Its row that removes the earlier versions has the attributes 513, which include the maximum of 0.11.0.0. The MSI of the beta had 1.
 
   On 2026-11-12, the maintainer removed the MSI files of v0.11.0-alpha and v0.11.0-beta from their releases, and the next pre-releases have no MSI. But a user who installed one of these MSI files has 0.11.0.0. Before the final release, install its MSI over the beta, and make sure that the installed apps show one entry.
 
-- [ ] **Suggestion: give the headcount for each day in the data output** *(2026-11-12, a suggestion from phase 1 of the zpp skill)*
+- [ ] <a id="t042"></a>**T042. Give the headcount for each day in the data output** *(2026-11-12, a suggestion from phase 1 of the zpp skill)*
 
   `outputs.data` writes `-resources.csv`, with one row for each resource on each day. It has no total for each day. The Excel export has this total, in the column `Total` of the sheet "Resource Chart (Activity)". Add the headcount for each day to the data output. For example, add a file `-headcount.csv` with the columns `Time` and `Headcount`.
 
   The CSV has the data now: on each day, count the rows where `Allocated` is `true`. On `docs/assets/sample.zpp`, this count is the same as the column `Total` on each of the 210 days, and its maximum is the `PeakHeadcount` of 10. But the sheet "Resource Chart (Activity)" counts the column `Allocated`, not the column `Activity`. A count of `Activity` gives a different curve, with a maximum of 6. Thus, the file is a convenience, and it also prevents a count of the wrong column.
 
-- [ ] **Suggestion: let the scheduler prefer task continuity** *(2026-11-12, a suggestion from phase 1 of the zpp skill)*
+  *(2026-12-02)* The maintainer decided to do this in stage 2 of the roadmap, as one change with T040.
 
-  The priority list gives an activity to the first free resource in the allocation order. Righting Software also asks for task continuity. When activity A depends on activity B, the developer of B also does A. That developer knows the context, and has a stake in B.
-
-  In the worked example of the zpp skill, the developer of Claims Store stops on day 50. Then `zpp` gives ClaimsAccess, which depends on Claims Store, to the developer of Security on day 55. The book keeps the developer of Claims Store, who then waits for 5 days. Thus, the schedule of `zpp` costs 5 person-days less, and the schedule of the book keeps the continuity.
-
-  An option of the scenario can make the scheduler prefer a free resource that did a predecessor of the activity. It must be an option, because it can add idle days.
-
-  The priority list is in the library Zametek.Maths.Graphs (`PriorityListResourceScheduler`, and `scheduling/scheduler.rs` in Rust). Thus, the change starts in the library. Today, `TargetResources` can keep an activity on one resource, but the user must set it on each activity.
-
-- [ ] **Suggestion: give the days on critical activities for each resource** *(2026-11-12, a suggestion from phase 2 of the zpp skill)*
+- [ ] <a id="t040"></a>**T040. Give the days on critical activities for each resource** *(2026-11-12, a suggestion from phase 2 of the zpp skill)*
 
   Righting Software compresses a project with better resources on the critical path only. To select the person to replace with a senior, it counts the critical activities and the critical days of each person. The schedule CSV of `outputs.data` gives `AllocatedToResources` and `TotalSlack` for each activity. Thus, a client must add the durations to get the critical days of a resource. The zpp skill does not add numbers that `zpp` can calculate, so it only lists the critical activities of each resource.
 
@@ -396,7 +474,9 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   On 2026-11-14, the maintainer moved this suggestion to a release after 0.11.0.
 
-- [ ] **Suggestion: let a fit of the scenario chart ignore some tracked scenarios** *(2026-11-12, a suggestion from phase 2 of the zpp skill)*
+  *(2026-12-02)* The maintainer decided to do this in stage 2 of the roadmap, as one change with T042. A proposal for the rule, which the maintainer confirms in the work: an activity is critical when its total slack is zero.
+
+- [ ] <a id="t039"></a>**T039. Let a fit of the scenario chart ignore some tracked scenarios** *(2026-11-12, a suggestion from phase 2 of the zpp skill)*
 
   The scenario chart fits a curve to all the tracked scenarios. The time–cost–risk curve of Righting Software uses one family of plans: the normal plan, its compressed plans and its decompressed plans. Some options are not on that curve, for example a compressed plan with float. In the worked example of the zpp skill, one such option changes the r² of the cubic risk fit from 0.91 to 0.71. Thus, the zpp skill tracks only one family, and the other options are not on the chart.
 
@@ -404,7 +484,9 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   On 2026-11-14, the maintainer moved this suggestion to a release after 0.11.0.
 
-- [ ] **Suggestion: keep the late iterations in the statistics of a simulation** *(2026-11-14, a suggestion from phase 3 of the zpp skill)*
+  *(2026-12-03)* The maintainer decided on a mark on the node of the scenario. The scenario then stays on the chart as a point, but not in the fits. The mark is a new member of the file. It goes into one small version of the file, together with the mark of T033.
+
+- [ ] <a id="t038"></a>**T038. Keep the late iterations in the statistics of a simulation** *(2026-11-14, a suggestion from phase 3 of the zpp skill)*
 
   A simulation leaves its failed iterations out of the mean, the percentiles and the chance of the target. The maintainer chose this rule for Zametek.Maths.Graphs 4.1.0 on 2026-11-11, because a compile with the durations of such an iteration gives an error. But an iteration that misses a maximum finish is a late one. Thus, without these iterations, the percentiles are too early, and the chance of the target is too high.
 
@@ -416,15 +498,17 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   Three more changes are possible:
 
-  - The chance of the target over all the iterations. A failed iteration then counts as a miss of the target. In the example with End, the chance is then 80.5% (4,023 of 5,000).
+  - **a.** The chance of the target over all the iterations. A failed iteration then counts as a miss of the target. In the example with End, the chance is then 80.5% (4,023 of 5,000).
 
-  - A second run of the plan without its maximum finishes, with the same seed. The durations of an iteration come only from the seed, the order of the activities and their estimates. Thus, each iteration has the same durations in the two runs. The second run gives the statistics, and the first run gives the misses. This doubles the time of a simulation.
+  - **b.** A second run of the plan without its maximum finishes, with the same seed. The durations of an iteration come only from the seed, the order of the activities and their estimates. Thus, each iteration has the same durations in the two runs. The second run gives the statistics, and the first run gives the misses. This doubles the time of a simulation.
 
-  - An option of the simulation in Zametek.Maths.Graphs (4.2.0, in C# and in Rust). It schedules an iteration that misses a maximum finish again, without that maximum. Its late finish goes into the statistics, and it still counts as a miss.
+  - **c.** An option of the simulation in Zametek.Maths.Graphs (in C# and in Rust). It schedules an iteration that misses a maximum finish again, without that maximum. Its late finish goes into the statistics, and it still counts as a miss.
 
   The last two changes make a maximum finish a deadline in a simulation. In a compile, a maximum finish pins the activity, and a plan that cannot meet it has an error. For a deadline of the whole project, the target of the simulation already gives the chance without this problem. Decide which change to make.
 
-- [ ] **Let the date of the target in the dock "Simulation" write the target date** *(2026-11-15, left from the target date of the simulation)*
+  *(2026-12-03)* The maintainer decided to do changes a and c, and declined change b. Change a is for stage 2 of the roadmap. Change c goes into the release of Zametek.Maths.Graphs of stage 5. Version 4.2.0 of the library came out without this option.
+
+- [ ] <a id="t037"></a>**T037. Let the date of the target in the dock "Simulation" write the target date** *(2026-11-15, left from the target date of the simulation)*
 
   Since 0.11.0-beta.2, `SimulationSettings` can give the target as a date (`TargetFinishDateTime`). The project is done by the end of that date: "done by June 30" is "done by the end of June 30". `zpp`, the server and the application use the date, and a save keeps it. [The project file](PROJECT-FILE.md#times-and-constraints) gives the rule.
 
@@ -432,7 +516,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   Let the date of the dock write `TargetFinishDateTime`. The date of the dock is the date that the application shows for a finish. Without classic dates, that is the first working day after the target date. The Excel export and import have only the number of days. Decide if they need the date.
 
-- [ ] **Put Inter into the chart SVG files** *(2026-11-12, from the smoke test of v0.11.0-beta)*
+- [ ] <a id="t036"></a>**T036. Put Inter into the chart SVG files** *(2026-11-12, from the smoke test of v0.11.0-beta)*
 
   The chart SVG files (Gantt, resource, earned value, scenario and simulation) do not contain the font Inter. Windows 11 does not install Inter. Until 2026-11-12, the SVG named only `Inter`, and thus Microsoft Edge showed the text in its default serif font. Now each text names fallback fonts after Inter (`ChartFonts.SvgFontFamilies`), and Edge shows the text in Segoe UI.
 
@@ -440,15 +524,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   To show the text exactly as the PNG does, put Inter into the SVG with `@font-face`. Each file then becomes larger by the size of the font, unless the export keeps only the letters that the chart uses. Skia can change text to paths in an SVG, but SkiaSharp does not give access to this option (checked in 3.119.4 and 4.148.0).
 
-- ~~**Suggestion: tell how far a plan misses its deadline**~~ DECLINED on 2026-11-12. *(2026-11-11, a suggestion from the design of the zpp skill)*
-
-  A frequent question is "can we finish by day T with these people?". The suggestion was a maximum LFT on the end milestone, with negative total slack as in Microsoft Project. On 2026-11-11, the maintainer decided against it. A maximum LFT pins an activity, and constraints of that kind make the compile too complex. A deadline is only a guideline.
-
-  Add the deadline to the job: an option such as `--deadline` (`deadline` in the API). The plan does not keep it, and the compile does not change. The answer gives the shortfall: the finish of the plan minus the deadline, or 0. A simulation also gives the share of the iterations that finish by the deadline, as the target of a simulation does now.
-
-  On 2026-11-12, the maintainer declined the suggestion, because it adds little to the target of the simulation. The target gives the share of the iterations that finish by it. A client can calculate the shortfall from `projectFinishDays`. A deadline lets a request ask about a date without a change to the plan. It also changes a date to working days in the calendar of the plan. These two gains do not justify the change.
-
-- [ ] **Do not save the calculated `Duration` in the next version of the file format** *(2026-11-11)*
+- [ ] <a id="t035"></a>**T035. Do not save the calculated `Duration` in the next version of the file format** *(2026-11-11)*
 
   The estimates are the input: `MostLikelyDuration`, and `OptimisticDuration` and `PessimisticDuration` when the activity has them. `Duration` is the duration that the compiler schedules. It is (O + 4 × ML + P + 3) / 6, which is ML when the activity has no spread. When you edit `Duration` in the application, it sets ML.
 
@@ -456,7 +532,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   In the next version of the file format, save only the estimates. Read `Duration` from the earlier versions. Use it as the most likely duration when `MostLikelyDuration` has no value, as the load does now. Do this only when the format changes for another reason, because each new version needs a mapper step. Until then, [The project file](PROJECT-FILE.md) tells a program to set `MostLikelyDuration`, or to leave it out and set `Duration`.
 
-- [ ] **Suggestion: find the decision points of the time–cost–risk curve** *(2026-11-11, a suggestion from the design of the zpp skill)*
+- [ ] <a id="t034"></a>**T034. Give the minimum, the maximum and the inflection point of each fit of the scenario chart** *(2026-11-11, a suggestion from the design of the zpp skill)*
 
   Righting Software gets decision points from a fitted direct cost and a fitted risk. They are the maximum risk, the two risk crossover points and the inflection point of the risk. The inflection point is the target for a decompression. The method also finds the minimum direct cost and the minimum total cost. It also asks what total cost a duration needs, to find the death zone.
 
@@ -464,19 +540,21 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   On 2026-11-11, the maintainer moved this suggestion to a release after 0.11.0. The method uses fits of its own against the duration. The direct cost is a quadratic, the indirect cost is a line, the total cost is their sum, and the risk is a cubic. Two questions are still open. Which metric of risk does the cubic fit (for example, an option with the activity risk as the default)? Where do the points go (the answer, the console, a CSV file or the chart of the application)?
 
-- [ ] **Suggestion: compare the tracked scenarios with a baseline** *(2026-11-11, a suggestion from the design of the zpp skill)*
+  *(2026-12-03)* The maintainer decided to do only a part of this. The tool gives the minimum, the maximum and the inflection point of each fit of the scenario chart, as data. The points that need the model of the method stay with a client. These are the risk crossover points, the minimum total cost and the death zone.
+
+- [ ] <a id="t033"></a>**T033. Compare the tracked scenarios with a baseline** *(2026-11-11, a suggestion from the design of the zpp skill)*
 
   A decision meeting compares options with the normal plan. It asks how much shorter, how much more expensive and how much riskier each option is. The scenario chart plots the values, but not the differences. An output can list the tracked scenarios with their metrics and their differences from a baseline scenario that the user marks. The compression of an option is then its difference in duration as a percentage.
 
   On 2026-11-11, the maintainer moved this suggestion to a release after 0.11.0. A question that is still open: how a client marks the baseline. An option of the request, such as `--baseline <scenario>`, does not change the file format. A mark in the plan needs a new version of the format.
 
-- [ ] **Suggestion: a productivity factor for each resource** *(2026-11-11, a suggestion from the design of the zpp skill)*
+  *(2026-12-03)* The maintainer decided on a mark in the plan, and not on an option of the request. The mark is a new member of the file. It goes into one small version of the file, together with the mark of T039. Discuss the user experience with the maintainer before the work: how the tree marks the baseline, and where the differences show.
 
-  Righting Software compresses a plan with better resources. A senior developer finishes an activity sooner, but costs more. zpp cannot show this today. A factor on the resource, for example 0.8, can scale the duration of each activity that the resource does. With the operator `OR`, the duration then depends on the resource that the scheduler selects, and the priority list must allow for this. The simulation and the Rust port must give the same result. Until then, a client gives the activities of the senior shorter estimates and targets them at that resource.
-
-- [ ] **Remove System.Reactive when DynamicData and Dock have no dependency on Rx** *(2026-08-02, last checked 2026-11-20)*
+- [ ] <a id="t031"></a>**T031. Remove System.Reactive when DynamicData and Dock have no dependency on Rx** *(2026-08-02, last checked 2026-11-20)*
 
   ReactiveUI 24 no longer uses System.Reactive. But removal has no value while other packages still depend on it. Thus, the assembly ships in all cases.
+
+  A removal is also a breaking change of the API of the graph library, as [its README](../src/Zametek.Graphs.Avalonia/README.md#systemreactive-is-a-dependency-by-design) says.
 
   **Dock.** Dock now ships two lanes. The Dock documentation recommends the suffixed System.Reactive lane (`Dock.Model.ReactiveUI.Reactive`, with `ReactiveUI.Reactive`). It calls the unsuffixed family the optional ReactiveUI.Primitives lane (`docfx/articles/dock-reactiveui.md` in the Dock repository).
 
@@ -500,7 +578,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   **Starting points.** Comments above the `System.Reactive` reference in `Zametek.Graphs.Avalonia.csproj` and the Dock and DynamicData block in `Zametek.ViewModel.ProjectPlan.csproj` mark the places. The bridge `ObservableExtensions.ObserveOn(ISequencer)` is the seam where the unwinding starts.
 
-- [ ] **Remove `SyncedMultiComboBox` when Ursa follows `SelectedItems`** *(2026-10-31)*
+- [ ] <a id="t030"></a>**T030. Remove `SyncedMultiComboBox` when Ursa follows `SelectedItems`** *(2026-10-31)*
 
   In Ursa 2.2.0, an item of `MultiComboBox` adds its data to `SelectedItems` when it attaches to the logical tree, if its own `IsSelected` is true. The control also stops listening to `SelectedItems` when it unloads, and it does not listen again. The two chart filters use [`SyncedMultiComboBox`](../src/Zametek.View.ProjectPlan/Controls/SyncedMultiComboBox.cs), and its item corrects `IsSelected` first.
 
@@ -508,25 +586,17 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   **Watch.** Check each new version of Ursa. If the control is correct, remove the subclass. [`ChartFilterTests`](../test/Zametek.View.ProjectPlan.Tests/Controls/ChartFilterTests.cs) then show if the plain control is enough.
 
-- [ ] **Spin out Zametek.Graphs.Avalonia into its own repository** *(2026-08-02)*
+- [ ] <a id="t029"></a>**T029. Spin out Zametek.Graphs.Avalonia into its own repository** *(2026-08-02)*
 
   The library is already framework-decoupled, and it has its own README. The checklist is in [src/Zametek.Graphs.Avalonia/TODO.md](../src/Zametek.Graphs.Avalonia/TODO.md), so that it stays with the folder.
 
-- [ ] **Formal drag-and-drop from charts** *(2026-08-02, consolidated from a TODO in the source code)*
+  *(2026-12-03)* The maintainer decided to do this after stage 6 of the roadmap.
 
-  `ScottPlotUserControl.CheckPointerDrag` detects the threshold between a click and a drag. But it only tracks the state. The inline comment shows where `DragDrop.DoDragDropAsync` starts a real drag-and-drop operation (for example to drag a chart image into another application).
-
-- [ ] **Reduce UI-thread reads of locked view-model getters** *(2026-08-04)*
+- [ ] <a id="t027"></a>**T027. Reduce UI-thread reads of locked view-model getters** *(2026-08-04)*
 
   A dotnet-trace profile of a burst of edits showed several seconds of Monitor contention. Bindings read locked getters again while the background compile cascade held the locks. Most of the contention disappeared with the fix for `IsBusy`. If input hitches appear again under heavy background activity, prefer lock-free snapshots (volatile fields or immutable models) for hot bound properties.
 
-- [ ] **Consider a report to Dock about the float and re-dock behavior** *(2026-08-02, optional)*
-
-  Under Dock 12.1, a drop can return a floating tool to the layout. Then Dock materializes the destination while the visual tree of the closed float window is still assembled. Version 12.0.0.2 did not show this. The crash was finally the own pattern of the application: a shared control as `Content`. The fix is by construction in `ScottPlotUserControl`.
-
-  A minimal reproduction is possibly worth a report to Dock. Any dockable that binds a shared control instance as `Content` shows the problem. Then the Dock maintainers can examine the order of the materialization across windows.
-
-- [ ] **Surgery for rule 6: no notifications and no calls to foreign components under a lock** *(2026-08-17)*
+- [ ] <a id="t025"></a>**T025. Surgery for rule 6: no notifications and no calls to foreign components under a lock** *(2026-08-17)*
 
   Two deadlocks, which dumps prove, come from cycles in the lock order. Both dumps are from 2026-08-17, during scenario loads. The cycles involve `CoreViewModel.m_Lock`, `ProjectScenarioDisplaySettingsViewModel.m_Lock`, `GanttActivitySelectorViewModel.m_Lock` and the internal `ExpressionChainSink` gates of ReactiveUI.
 
@@ -598,7 +668,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   If the web app becomes worth shipping, this direction is no longer speculative. It becomes the natural shape of the application. Then you must delete this entry. Do not do the work that it lists.
 
-- [ ] **Speed up the calculation of the tracking series** *(2026-10-25)*
+- [ ] <a id="t024"></a>**T024. Speed up the calculation of the tracking series** *(2026-10-25)*
 
   The cascade of a large plan takes about 650 ms on the sample plan with 985 activities (`docs/assets/erp-migration.zpp`). The compile takes 100 to 170 ms. `CalculateTrackingSeriesSet` in `ResourceSchedulingService` takes 310 to 370 ms, and thus it is about half of the cascade. The arrow graph takes 50 to 90 ms, the vertex graph takes 160 to 190 ms, and all the metrics together take 30 to 70 ms.
 
@@ -610,7 +680,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   The loops for the progress and the effort read each day again. One pass in the order of the days is enough for the plan series. It adds the activities that start on a day to a running sum, and it removes those that finish. Profile first, because nobody measured which loop takes the time.
 
-- [ ] **Bring the browser head up to the desktop application** *(2026-08-21)*
+- [ ] <a id="t023"></a>**T023. Bring the browser head up to the desktop application** *(2026-08-21)*
 
   `Zametek.ProjectPlan.Browser` now presents the whole application. The dock layout, the data grids, the interactive graphs and the ScottPlot charts all render under WebAssembly. The behavior behind them remains. Seven items remain:
 
@@ -636,7 +706,7 @@ This file lists the maintainer-internal engineering intents that must version wi
      Treat the channel as UNVERIFIED. Do not treat it as broken. The first step is to open the developer console against a running browser head and see if the startup line is there. The result matters either way. A web app with logging that goes nowhere reports a failure as a blank canvas and nothing else.
   6. **Prune what a browser cannot use.** Remove `Process.Start` in `UriHelper` (use the own navigation of the browser). Remove the file-writing thread of `PerfTelemetry`. Hide the MS Project import from the UI, so that it does not reach `UnavailableMicrosoftProjectFileImporter`.
 
-- [ ] **Decide how to host and deploy the web app** *(2026-08-21)*
+- [ ] <a id="t022"></a>**T022. Decide how to host and deploy the web app** *(2026-08-21)*
 
   `dotnet publish` makes a static `AppBundle`, but nothing publishes it anywhere. [Build from source](BUILDING.md#the-web-app) already documents two requirements. The first is a secure context (HTTPS or localhost) for the browser APIs that the file pickers need. The second is a `Service-Worker-Allowed: /` header on `_framework/sw.js`, or that script served from the root of the site. Avalonia registers its service worker at the root scope. Without the header, Firefox and Safari lose the fallback for save-file.
 
@@ -646,7 +716,7 @@ This file lists the maintainer-internal engineering intents that must version wi
   - Does GitHub Pages serve the bundle? GitHub Pages cannot send custom headers, and thus the placement of `sw.js` matters. Or does a host that can send headers serve it?
   - Is it useful to configure Brotli precompression? The payload includes the whole runtime.
 
-- [ ] **Reconsider single-threaded WebAssembly when the browser head does real work** *(2026-08-21)*
+- [ ] <a id="t021"></a>**T021. Reconsider single-threaded WebAssembly when the browser head does real work** *(2026-08-21)*
 
   The browser head runs single-threaded. This lets any static host serve it. Thus, every `Task.Run` in the layer of the view models runs on the UI thread. There are many, and `RunCompile` is one. The compile of a large plan will freeze the tab.
 
@@ -656,7 +726,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   The direction "delete locks rather than order them" in the entry for rule 6 above becomes more attractive if the browser stays single-threaded. A layer of view models with affinity to the UI thread has nothing to contend over.
 
-- [ ] **Build the packages as a step of each release** *(2026-11-15, from the audit of the packaging path)*
+- [ ] <a id="t020"></a>**T020. Build the packages as a step of each release** *(2026-11-15, from the audit of the packaging path)*
 
   The packaging projects are outside the filter `Zametek.ProjectPlan.slnf`, and thus no gate builds them. A fault in that path can stay there in silence. For example, `-Clean` in `build-msix.ps1` deleted nothing from the day that someone wrote it, and it printed "Cleaned obj/bin". The WiX components once took their files from a folder that the publish no longer wrote to.
 
@@ -668,7 +738,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   **The MSI in the release workflow** *(2026-11-23, from the review of `src`, `test` and `pkg`)*. The WiX project uses `WixToolset.Sdk`, and `dotnet build` builds it with no Visual Studio ([Build from source](BUILDING.md)). Thus, the Windows job of `release.yml` can publish the two programs for x64 and then build the MSI. The release then has an MSI from the same commit as its archives, and a fault in the WiX project stops the release. That is a step of a release, and not a gate of each commit. Nobody tried if a runner of GitHub builds a `.wapproj` project.
 
-- [ ] **Find why a publish of the Browser head waits in the workload restore** *(2026-11-15, from the audit of the packaging path)*
+- [ ] <a id="t019"></a>**T019. Find why a publish of the Browser head waits in the workload restore** *(2026-11-15, from the audit of the packaging path)*
 
   On 2026-11-15, `dotnet publish -c Release` of `Zametek.ProjectPlan.Browser` wrote "Determining projects to restore...", and then nothing for 11 minutes. Its child process was `dotnet workload restore`, which the target `WasmWorkloadRestore` in `Directory.Build.targets` starts before each restore of the Browser head. The workload was on the computer already. With `WASM_WORKLOAD=0`, which skips the target, the same publish took 4 minutes.
 
@@ -676,7 +746,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   `make publish-browser` has the same wait. The release workflow does not publish the Browser head.
 
-- [ ] **Add a Debug assertion for the locks that the application holds when it announces a change** *(2026-08-21, extracted from the rule-6 entry as the piece that is worth doing on its own)*
+- [ ] <a id="t018"></a>**T018. Add a Debug assertion for the locks that the application holds when it announces a change** *(2026-08-21, extracted from the rule-6 entry as the piece that is worth doing on its own)*
 
   The two deadlocks of 2026-08-17 were both the own half of an ABBA. One thread raised `PropertyChanged` into an expression-chain sink of ReactiveUI while it held the `m_Lock` of a view model. Another thread was inside the gate of that sink and read again a getter that wanted the same lock.
 
@@ -694,7 +764,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   The assertion encodes rules that exist already and does not invent new rules. Rule 11 holds the leaf lock around the writes of an activity on purpose, and never around its announcements. This is exactly the shape that the assertion checks. The work has value whether or not the surgery for rule 6 above ever happens. If the team takes the direction "delete locks rather than order them" instead, these assertions prove that each lock is now removable.
 
-- [ ] **Audit every deferred subscription for §7 rule 7: handlers must read the live state again and not act on the payload** *(2026-09-13, prompted by the wipe of the inter-activity phases, which the team fixed on the same day)*
+- [ ] <a id="t017"></a>**T017. Audit every deferred subscription for §7 rule 7: handlers must read the live state again and not act on the payload** *(2026-09-13, prompted by the wipe of the inter-activity phases, which the team fixed on the same day)*
 
   Rule 7 says that a value delivered through a subscription is a snapshot of the moment of the raise. It is not a snapshot of the moment of the arrival. Thus, a handler that acts on its payload can act on stale state.
 
@@ -758,7 +828,7 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   With the date subscriptions of the activities complete, no action remains under this heading. The text remains as the written record of what the sweep found and why each decision went the way it did. It stays here until the analyzer entry can carry it.
 
-- [ ] **Write a Roslyn analyzer for §7 rule 7: STANDALONE WORK, NOT A TAIL ON THE AUDIT** *(2026-09-13)*
+- [ ] <a id="t016"></a>**T016. Write a Roslyn analyzer for §7 rule 7: STANDALONE WORK, NOT A TAIL ON THE AUDIT** *(2026-09-13)*
 
   This entry is separate from the sweep above on purpose. Do it as a focused piece of work, and not at the end of an unrelated change. It is a new project in this repository, and a new kind of artifact for it. An analyzer has its own packaging, its own test harness and its own failure modes around false positives. It needs an uninterrupted effort. If you start it as a follow-on to a bug fix, the result is a half-built analyzer that someone disabled.
 
@@ -770,7 +840,9 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   The reason to do the work is this. The audit found nine violations across five files, in source code that people reviewed many times. The two tests that guard the wipe of the inter-activity phases (`WorkStreamSettingsDeliveryTests`) pin that one case and nothing else. Only an analyzer catches the next case. Pair it with the entry for the Debug lock assertions above. The motivation and the payoff are the same, and one analyzer project can host both checks.
 
-- [ ] **Decide if graph exports with no user interface must show the saved arrangement** *(2026-09-25, raised during the spike of phase 0 for the headless service, and kept on the fixed layout for now)*
+  *(2026-12-02)* The maintainer decided to write the full analyzer that this entry describes.
+
+- [ ] <a id="t015"></a>**T015. Show the saved arrangement in the graph exports with no user interface** *(2026-09-25, raised during the spike of phase 0 for the headless service, and kept on the fixed layout for now)*
 
   `zpp` exports the arrow and vertex graphs through the fixed-layout path: `WriteFixedLayoutArrowGraphImageAsync` and `WriteFixedLayoutVertexGraphImageAsync`, then `InteractiveGraphViewModel.WriteFixedLayoutImageFormatAsync`, then `MsaglGraphLayoutEngine.RenderSvg` with the static presets `GraphConfigurations.Arrow` and `GraphConfigurations.Vertex`. This path lays out the graph afresh. It ignores the node positions that the project scenario saves. Thus, a graph that the user arranged in the desktop application exports differently from the Save-As of the desktop. The Save-As renders the interactive canvas (`InteractiveGraphRenderer` over `GraphNodes` and `GraphEdges`, or the real templates in raster mode).
 
@@ -782,19 +854,15 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   A third need is already met. It is to draw with the bundled font through the own font cache of `InteractiveGraphRenderer`, which does not use the typeface providers of Svg.Skia. It came with the bundled fonts on 2026-09-25. A run of the CLI already computes the interactive layout, because the `Refresh` subscription fires. Then the run discards the layout.
 
-- [ ] **Revisit ReadyToRun for the command line tool `zpp`** *(2026-09-25, measured during the spike of phase 0 for the headless service, and left for now)*
+  *(2026-12-02)* The maintainer decided on these rules:
 
-  `release.yml` publishes `zpp` as a single file and self-contained, without ReadyToRun. The measurement is on win-x64 with `two-scenarios.zpp`. It is the median of 7 cold runs, after the one-time self-extraction of each variant. With ReadyToRun, the load, the compile and the metrics went from 842 ms to 458 ms. With every export, the time went from 1,841 ms to 874 ms.
+  - The saved arrangement is the default when the scenario has one.
+  - An option of the request and of `zpp` forces the fixed layout.
+  - An input with no saved arrangement gives the same image as today, byte for byte. Thus, the interactive render runs only when a saved arrangement exists.
 
-  The cost is size. The single file grows from 234 MB to 462 MB. About 100 MB of the growth is R2R output for the IKVM and Java assemblies, which only the MS Project import uses. There is also a `zpp.r2r.dll` of 265 MB. The self-extraction at the first run also takes longer: 5.8 s and not 4.5 s.
+  The maintainer expects that most inputs of the server have no saved arrangement.
 
-  Since `zpp serve` (2026-10-02), the single file also carries ASP.NET Core. This brings its size to 264 MB without ReadyToRun. A script that runs many plans can now send them to one warm server (`zpp --server`). This weakens the case to pay the size of ReadyToRun for the start-up.
-
-  But a run that goes to a warm server still has the own start-up of `zpp`. It takes about a quarter of a second on win-x64 (Release, not a single file). ReadyToRun can possibly shorten this time too. Nobody measured it.
-
-  Try these actions before you decide. Use `PublishReadyToRunExclude` for the IKVM and MPXJ assemblies. Find what produces `zpp.r2r.dll` (it looks like a composite image) and if you can avoid it. Nobody measured the start-up of the desktop application.
-
-- [ ] **Package `zpp serve`** *(2026-10-02, phase 6 of the plan for the headless service)*
+- [ ] <a id="t013"></a>**T013. Package `zpp serve`** *(2026-10-02, phase 6 of the plan for the headless service)*
 
   Make a Docker image, a systemd unit, a launchd plist and a Windows Service, with CI to match. The image is the canonical deployment. The data outputs and the graph SVGs are already byte-identical across platforms. But the platform measures or rasterizes the text of other outputs: the charts, in any format, and the raster graphs.
 
@@ -807,14 +875,16 @@ This file lists the maintainer-internal engineering intents that must version wi
   3. **The integrations for hosting.** The integrations for systemd and Windows services do nothing in a process that neither of them started. Thus, one binary can carry both.
   4. **The probes.** `/health/live` is for liveness. `/health/ready` is for readiness, and it comes a few seconds after the start-up, when the warm-up is complete. *(2026-11-23)* Since 0.11.0-beta.3, the server closes each connection above `MaxConnections` with no answer (100 by default, or twice `MaxJobs`, plus `MaxQueue`, plus 10 if that is more). A probe needs a connection, and a connection that a client or a proxy keeps open counts too. Thus, a server with all its connections open does not answer a probe, and the host can then stop it. Set the limit above the number of connections that the proxy of the deployment keeps. Nobody ran this.
   5. **The garbage collector.** `zpp` runs the workstation GC. Measure the server GC (`DOTNET_gcServer=1` in the image or in the environment of the service) with a long test of 1,000 jobs before you choose.
-  6. **The size of the image.** It carries MPXJ and the Java runtime image of IKVM, although the server refuses MS Project imports. `Zametek.ViewModel.ProjectPlan` references MPXJ.Net. If the importer moves to an assembly of its own, the image can leave them out.
+  6. **The size of the image.** It carries MPXJ and the Java runtime image of IKVM, although the server refuses MS Project imports. `Zametek.ViewModel.ProjectPlan` references MPXJ.Net. If the importer moves to an assembly of its own, the image can leave them out. *(2026-12-03)* The maintainer declined that move (step 1 of T050). Thus, the image carries them.
   7. **The library libfontconfig.** On Linux, `zpp` needs `libfontconfig.so.1`. The `libSkiaSharp.so` that it ships comes from `SkiaSharp.NativeAssets.Linux`, and it names that library as one that it needs. *(2026-11-23)* A linux-x64 publish as `release.yml` makes it showed this before 93e6aadb (SkiaSharp 3.119.3-preview.1.1) and after it (3.119.4). Thus, the image must have the package `libfontconfig1` (Debian and Ubuntu). Zametek.Graphs.Avalonia and Zametek.ViewModel.ProjectPlan reference `SkiaSharp.NativeAssets.Linux.NoDependencies`, whose file needs no libfontconfig. But the build keeps the file of `SkiaSharp.NativeAssets.Linux`, which has the same name, and so these two references do nothing. Nobody ran `zpp` on a computer with no libfontconfig.
 
   The packaging must also give the single file a folder. At its first start, the single file unpacks approximately 250 MB into `~/.net/zpp/<hash>`. A service without a home folder cannot write there, for example a systemd unit with `ProtectHome` or `DynamicUser`. Then `zpp` stops with the exit code 159. Set `DOTNET_BUNDLE_EXTRACT_BASE_DIR` in the image and in each unit (refer to [The single file](COMMAND-LINE.md#the-single-file)).
 
   CI must build and test on Windows, Linux and macOS. It needs exact golden files for the data outputs and the graph SVGs on all platforms. It needs exact golden files for the other outputs on the platform of the image. On other platforms, it needs a perceptual tolerance.
 
-- [ ] **Decide which omissions of `zpp serve` to add** *(2026-10-02, deferred when the team planned phase 4)*
+  *(2026-12-03)* This entry stays to decide. The maintainer waits to see `zpp serve` in use, and what its users ask for.
+
+- [ ] <a id="t012"></a>**T012. Decide if `zpp serve` adds a culture or a time zone for each request, and a cache of answers** *(2026-10-02, deferred when the team planned phase 4)*
 
   The design left out each of these items on purpose, and nobody needed any of them yet:
 
@@ -824,7 +894,9 @@ This file lists the maintainer-internal engineering intents that must version wi
   4. **A culture or a time zone for each request.** `DateTimeCalculator` reads its date formats one time for each process, into static fields, from the culture that is current at that time. Thus, it must first take its culture from the scope of the job. A time zone for each request requires everything that reads `TimeZoneInfo.Local` to read the zone of the job.
   5. **Caching of answers.** A job with `now` gets the same answer to the same request on the same server (the same version, culture and time zone). The job id and the ids that the job mints (of an import, or of the upgrade of an old file) are the exceptions. Thus, the server can cache the answer under a hash of the request, the version, the culture and the time zone.
 
-- [ ] **Stop a job from compiling its plan two times** *(2026-10-02, noticed in phase 4, and worth more now that `zpp serve` takes the start-up out of the cost of a job)*
+  *(2026-12-03)* The maintainer declined points 1, 2 and 3. Points 4 and 5 stay to decide, together with T013.
+
+- [ ] <a id="t011"></a>**T011. Stop a job from compiling its plan two times** *(2026-10-02, noticed in phase 4, and worth more now that `zpp serve` takes the start-up out of the cost of a job)*
 
   The load of a plan already compiles it and builds its outputs. `CoreViewModel.ProcessProjectScenario` and `ProcessProjectScenarioImport` both end with `RunCompile()` and `RunBuildCascade()`, whatever `AutoCompile` says. Then `JobRunner.RunAsync` sets the base theme and runs `RunCompile()` and all seven Build\* steps again. The arrow graph compiles the plan once more, and the vertex graph calculates its critical path once more. Thus, every job does all the compiling and building of the load a second time. The sequence came over from `Program.RunAsync` of zpp without a change.
 
@@ -836,51 +908,47 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   Verify the change in two ways. Run `zpp --now` on every sample plan with every output, before and after, and compare the files byte for byte. Also run the parity tests.
 
-- [ ] **Run the parallel loop of the simulation on threads of its own** *(2026-11-06, after the measurement of `zpp serve`)*
+- [ ] <a id="t010"></a>**T010. Run the parallel loop of the simulation on threads of its own** *(2026-11-06, after the measurement of `zpp serve`)*
 
   The simulator of the library runs its iterations in `Parallel.For`, on the thread pool. The loop keeps each thread that it takes until its end, and other work of the process waits for a thread. `zpp serve` now keeps more threads in the pool (`JobServer.KeepThreadsForRequests`), and so its requests do not wait ([The plan](SIMULATION-PLAN.md#the-server-keeps-threads-for-its-requests) has the measurement). The desktop application does not keep more threads, and a simulation there takes a thread for each processor. Nobody measured if its compilations and its charts wait while a simulation runs.
 
   A `TaskScheduler` with threads of its own would keep the loop away from the pool. But `Parallel.For` uses `ParallelOptions.TaskScheduler`, or the scheduler of the thread pool when that is null. It does not use the scheduler of the task that calls it (tested on .NET 10, 2026-11-06). The library sets no scheduler. Thus, the change needs an option in the library, for example in `SimulationSettings`, and a release of the library.
 
-- [ ] **Group the critical paths of a simulation in a way that helps for a plan that resources decide** *(2026-10-16)*
+  *(2026-12-02)* The maintainer decided to do this with no measurement first: an option in Zametek.Maths.Graphs, and a release of the library.
 
-  A plan with resources has many critical paths in a simulation, because the resources do the work in a different order in each iteration. For the sample plan, 3,000 iterations give about 475 distinct paths. The six heaviest have 7 % to 8 % of the weight each, and the group "Other paths" has about 54 %. Thus, the chart shows the main chains, but about half of the weight is in one group.
-
-  Until version 4.0.1 of the library, "Other paths" had 92 %, and the eight paths of the chart were all one chain of activities. A defect of the library caused this ([The plan](SIMULATION-PLAN.md#the-application-uses-version-401-of-the-library) tells how).
-
-  Choices: group the paths by the activities that decide the finish (the last activity before the finish that is not shared by all the paths), group them by the first activity that differs, or show the criticality index of the activities as a bar chart next to the histogram. The criticality table already says which activities matter most. On the sample plan (2026-11-05), each of the first two choices gives two groups only. The first gives 39 Manual Polishing and 40 System Testing, with about half each. The second gives 7 Dev Training with 96 % and 10 CM and setup with 4 %.
-
-- [ ] **Count the criticality of the activities with the bits of the library** *(2026-10-16)*
+- [ ] <a id="t008"></a>**T008. Count the criticality of the activities with the bits of the library** *(2026-10-16)*
 
   `SimulationAnalyzer` calls `SimulationResult.IsCritical(iteration, activity)` once for each activity and each iteration. For 1,000,000 iterations of a plan of 2,000 activities, that is two thousand million calls. A method of `SimulationResult` that counts the set bits of one activity over the iterations would take a few seconds less. Measure before the change.
 
-- [ ] **Run the schedule simulation in small batches in the web host** *(2026-10-16)*
+  *(2026-12-02)* The maintainer decided to do this in the same release of the library as T010.
+
+- [ ] <a id="t007"></a>**T007. Run the schedule simulation in small batches in the web host** *(2026-10-16)*
 
   The web host has one thread. The panel runs the simulation with `Task.Run`, and the simulator uses `Parallel.For`. On the web host, both run on the one thread, and the UI freezes until the run ends. A run of 5,000 iterations of a plan like the sample plan takes about 5 seconds on one thread.
 
   Choices: give the simulator a way to run a number of chunks and return (the chunk is already the unit of the work, with its own seed), and let the panel call it from a timer so that the UI gets the thread between batches. Or hide the panel on the web host until this is done. The result must stay the same, because a chunk does not depend on the thread that runs it.
 
-- [ ] **Show the problems of an import in a window of their own** *(2026-10-17)*
+- [ ] <a id="t006"></a>**T006. Show the problems of an import in a window of their own** *(2026-10-17)*
 
   The desktop shows the first ten problems of a workbook in an error, and it offers to save a CSV report of all of them (`ImportProblemsPresenter`). A window with a grid (sheet, cell, column, row, value, message), with the buttons "Save report" and "Copy", is easier to use when a workbook has hundreds of problems. `ScenarioImportException.Issues` already holds all that the window needs.
 
-- [ ] **Write the report of the import problems from `zpp`** *(2026-10-17)*
+- [ ] <a id="t005"></a>**T005. Write the report of the import problems from `zpp`** *(2026-10-17)*
 
   `zpp` writes one line for each problem to the standard error stream, and a server lists the first 100. An option like `--import-report <file>` can write the same CSV report as the desktop (`ImportIssueText.WriteReport`). The server can return it as an output of the job.
 
-- [ ] **Report the problems of an MS Project import in the same way** *(2026-10-17)*
+- [ ] <a id="t004"></a>**T004. Report the problems of an MS Project import in the same way** *(2026-10-17)*
 
   The import of an Excel workbook collects its problems and cancels (`ScenarioImportException`, `ImportProblemsPresenter`). The import of an MS Project file (`MicrosoftProjectFileImporter`) does not. A file that MPXJ cannot read, or a value that the importer cannot use, fails with the message of the library. The open project stays as it is, but the user sees only this message. The importer can collect its problems as `ImportIssue` records and throw the same exception. Then the desktop, `zpp` and the server show them in the same way. `ImportIssue` has a sheet, a row and a column, and an MS Project file has none of these. Decide first what the place of a problem is: the kind of item (task, resource or calendar), its unique id and the name of the field.
 
   **What the import drops with no message** *(2026-11-23, from the review of `src`, `test` and `pkg`)*. `MicrosoftProjectFileImporter` keeps only the id of each predecessor. Thus, the import loses the lag of a link and its type, for example start-to-start. It reads one type of constraint, `StartNoEarlierThan`, and it ignores each other type. A plan with such links or constraints thus gets a different schedule after the import, and nothing tells the user. Report each item that the import drops as a warning of the import.
 
-- [ ] **Say where a bad date is in a workbook that counts from 1904** *(2026-10-17)*
+- [ ] <a id="t003"></a>**T003. Say where a bad date is in a workbook that counts from 1904** *(2026-10-17)*
 
   ClosedXML converts a number that has the format of a date while it loads a workbook that counts its dates from 1904. Old Excel for the Mac makes such workbooks. A number that no calendar has then makes the whole file unreadable. The message is "Not a legal OleAut date." In a normal workbook, the reader finds the cell and reports `notADate`.
 
   One fix is to find the cell in the file when the load fails with this message, and to report it. Another fix is to read the cells of such a workbook without the date conversion of the library.
 
-- [ ] **Let a job make only some of the CSV files of a simulation** *(2026-10-18, from the review of the known gaps)*
+- [ ] <a id="t002"></a>**T002. Let a job make only some of the CSV files of a simulation** *(2026-10-18, from the review of the known gaps)*
 
   The output `simulation` of a job makes the chart of the simulation and all its CSV files: the statistics, the histogram, the paths, the activities and, for a run, the iterations. At the end of phase 4, a request could ask for each file with an output of its own (`simulationChart`, `simulationStatistics`, `simulationHistogram`, `simulationPaths`, `simulationActivities` and `simulationIterations`). Step 5 of phase 5 (`4e98d8fe`) replaced them with the one output `simulation`. The answer still lists each file as an output of its own, but a request cannot ask for a part. A client that needs only the statistics gets the other files too. `zpp` never had an option for only some of the files.
 
@@ -890,15 +958,35 @@ This file lists the maintainer-internal engineering intents that must version wi
 
   **Where.** `SimulationCsvFile` is a flags enum, and so the engine can already make a set of files. `JobRunner` has the table of `SimulationCsvFile` and `JobOutput`. The change is also in `JobRequest`, in `CompileOptionsHelper` and `Program` of the command line, and in `docs/API.md`, `docs/openapi.yaml` and `docs/COMMAND-LINE.md`. The contract tests of the OpenAPI description change with the API. The workbook of the simulation (`simulationWorkbook`) is an output of its own and is independent of `simulation`, so that a request can already choose between the chart with its five files and one workbook. The same choice for the single files remains.
 
-- [ ] **Make the schedule simulation faster** *(2026-10-18, from the review of the known gaps)*
+  *(2026-12-02)* The maintainer decided on a list of the parts in the output `simulation`. The workbook of the simulation stays as it is, and it gets no list.
+
+- [ ] <a id="t001"></a>**T001. Make the schedule simulation faster** *(2026-10-18, from the review of the known gaps)*
 
   Phase 0 found where the time goes, and the maintainer decided that phase 2 builds none of the speed work. [The plan](SIMULATION-PLAN.md#performance-work-to-explore-later) lists four possibilities, with their rough effort and their effect on the accuracy:
 
-  - A mode that keeps the resource order of the compiled plan. It takes 1 to 2 days and is 430 to 1,400 times faster. The results change for a plan that the resources decide.
-  - A faster incremental update in the critical-path engine. It takes about a week and is up to 2 to 3 times faster. The results do not change.
-  - A flat kernel for the priority list and the scheduler. It takes 2 to 4 weeks for each language. Nobody measured the gain.
-  - An approximate priority list. The team does not recommend it, because the loss is not predictable.
+  - **A.** A mode that keeps the resource order of the compiled plan. It takes 1 to 2 days and is 430 to 1,400 times faster. The results change for a plan that the resources decide.
+  - **B.** A faster incremental update in the critical-path engine. It takes about a week and is up to 2 to 3 times faster. The results do not change.
+  - **C.** A flat kernel for the priority list and the scheduler. It takes 2 to 4 weeks for each language. Nobody measured the gain.
+  - **D.** An approximate priority list. The team does not recommend it, because the loss is not predictable.
 
   The efforts are estimates, and nobody measured them.
 
   Start with a measurement when speed becomes a problem. Each exact change must be made in the Rust port too, because the same seed must give the same iterations in both languages.
+
+  *(2026-12-02)* The maintainer decided to do possibilities A and B, and B first, because it gives the same results faster. A is a second mode of the simulation, next to the mode of today. Its label and the documents must give its assumption: each resource keeps the order of work of the compiled plan. It is not enough that they say that the mode is fast. The maintainer declined possibilities C and D. [The plan](SIMULATION-PLAN.md#performance-work-to-explore-later) records the decision too.
+
+## Declined entries
+
+The maintainer declined these entries. Each line keeps the number of its entry, and no later entry gets that number. T045 left the list for a different reason, and its line says where it went.
+
+- **T092. Decide what a decompression optimizer does** *(declined on 2026-12-03, from [issue 128](https://github.com/countincognito/Zametek.ProjectPlan/issues/128) of the repository)* Where the float goes is a decision of the user. The tool gives the figures. The user or a skill stretches the plan with the means that exist, and reads the effect on the scenario chart.
+- **T088. Decide if the resources of an activity count during its free slack** *(declined on 2026-12-03, from [issue 57](https://github.com/countincognito/Zametek.ProjectPlan/issues/57) of the repository)* The tool charges no slack by itself. A small plan showed the two ways that exist. A resource with the inter-activity allocation Direct counts between two of its activities. A delay activity with Ignore Effort and Ignore Risk charges a resource after its last activity. In that plan, such an activity of 5 days for a resource of 100 a day raised the direct cost from 3,000 to 3,500.
+- **T066. Decide what a save does with a file that has a second name** *(declined on 2026-12-02)* A save always replaces the file. [ARCHITECTURE](ARCHITECTURE.md#11-the-engine-the-pattern-at-its-extreme) says that the other name of the file keeps the old content.
+- **T045. When the schedule counts hours, store the times of a plan without an offset** *(moved on 2026-12-03)* This is a decision and not work. Its text is now in [ARCHITECTURE](ARCHITECTURE.md#11-the-engine-the-pattern-at-its-extreme), after the rule that a date of a plan is a day. A schedule in hours is not planned.
+- **T041. Suggestion: let the scheduler prefer task continuity** *(declined on 2026-12-02)* A user or a skill sets the target resources of an activity where the continuity is important. The tool makes it possible to follow a method, and it does not put a rule of the method into the scheduler.
+- **T032. Suggestion: a productivity factor for each resource** *(declined on 2026-12-03)* The estimate of an activity holds this judgement: a client gives a senior resource shorter estimates and targets the activities at that resource. A duration that depends on the assignment changes the core rule of the scheduler.
+- **T028. Formal drag-and-drop from charts** *(declined on 2026-12-02)* The copy to the clipboard and the export give the same result. The comment in `ScottPlotUserControl` went too.
+- **T026. Consider a report to Dock about the float and re-dock behavior** *(declined on 2026-12-02)* The application no longer has the fault. A fault of Dock 12.2 gets a new report with a new reproduction.
+- **T014. Revisit ReadyToRun for the command line tool `zpp`** *(declined on 2026-12-02)* `zpp` stays without ReadyToRun, because the single file was about two times as large with it (462 MB and not 234 MB). A user who makes many calls uses `zpp --server`.
+- **T009. Group the critical paths of a simulation in a way that helps for a plan that resources decide** *(declined on 2026-12-03)* On the sample plan, each of the two groupings of the trial gave two groups only. The criticality table is the answer for a plan that resources decide.
+- **Suggestion: tell how far a plan misses its deadline** *(declined on 2026-11-12, before the numbers)* A deadline in a job adds little to the target of the simulation, which gives the share of the iterations that finish by it. A client can calculate the shortfall from `projectFinishDays`.

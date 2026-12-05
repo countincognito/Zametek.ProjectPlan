@@ -51,9 +51,28 @@ namespace Zametek.View.ProjectPlan.Tests
     {
         protected override void Load(ContainerBuilder builder)
         {
-            builder.RegisterType<BrowserSettingService>().As<ISettingService>().SingleInstance();
+            builder.RegisterType<TestSettingService>().As<ISettingService>().AsSelf().SingleInstance();
             builder.RegisterType<TestDialogService>().As<IDialogService>().AsSelf().SingleInstance();
             builder.RegisterType<UnavailableMicrosoftProjectFileImporter>().As<IMicrosoftProjectFileImporter>().SingleInstance();
+        }
+    }
+
+    /// <summary>
+    /// The settings of the browser head, in memory. Each save of the dock layout also records if the UI thread did it.
+    /// </summary>
+    public sealed class TestSettingService
+        : BrowserSettingService
+    {
+        public List<bool> DockLayoutSavesOnTheUIThread { get; } = [];
+
+        public override string DockLayout
+        {
+            get => base.DockLayout;
+            set
+            {
+                DockLayoutSavesOnTheUIThread.Add(Dispatcher.UIThread.CheckAccess());
+                base.DockLayout = value;
+            }
         }
     }
 
@@ -140,10 +159,8 @@ namespace Zametek.View.ProjectPlan.Tests
             IContainer container = CompositionRoot.Container;
             IMainViewModel main = container.Resolve<IMainViewModel>();
 
-            if (((MainViewModel)main).Layout is null)
-            {
-                main.RestoreLayout();
-            }
+            // As the heads do it: the build does not restore the dock layout, and the UI thread does it.
+            main.RestoreLayout();
 
             var window = new Window
             {

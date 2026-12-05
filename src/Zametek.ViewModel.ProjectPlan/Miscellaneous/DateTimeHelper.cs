@@ -1,4 +1,4 @@
-﻿namespace Zametek.ViewModel.ProjectPlan
+namespace Zametek.ViewModel.ProjectPlan
 {
     public static class DateTimeHelper
     {

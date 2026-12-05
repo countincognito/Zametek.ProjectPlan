@@ -275,9 +275,15 @@ namespace Zametek.ViewModel.ProjectPlan
 
             // A hidden resource has no series, and nor has a resource whose activities are all hidden (see IsSeriesHidden).
             // When the chart has no series, it keeps its frame and the whole project on its time axis (see below).
-            List<ResourceSeriesModel> resourceSeries = [.. scheduleFunction(resourceSeriesSet)
+            List<ResourceSeriesModel> allResourceSeries = scheduleFunction(resourceSeriesSet);
+            List<ResourceSeriesModel> resourceSeries = [.. allResourceSeries
                 .Where(x => !hidden.IsSeriesHidden(x, allocationMode))
                 .OrderBy(x => x.DisplayOrder)];
+
+            // True when the build leaves out a part that the chart shows with "Show Hidden" on: a series, the days of a hidden
+            // activity, or the line of a hidden milestone. Then the chart says that it does not show some parts (T086). A
+            // switch that changes nothing in this chart gives no note.
+            bool leavesSomethingOut = resourceSeries.Count < allResourceSeries.Count;
             int finishTime = resourceSeriesSet.ResourceSchedules.Select(x => x.FinishTime).DefaultIfEmpty().Max();
 
             BuildResourceChartXAxis(plotModel, dateTimeCalculator, finishTime, showDates, projectStart);
@@ -311,7 +317,9 @@ namespace Zametek.ViewModel.ProjectPlan
 
                         // A copy, with no day of a hidden activity: the lists of the series are those of the Gantt chart,
                         // the metrics and the exports too.
-                        List<bool> allocation = hidden.VisibleAllocation(series, allocationMode, allocationFunction(series.ResourceSchedule));
+                        List<bool> wholeAllocation = allocationFunction(series.ResourceSchedule);
+                        List<bool> allocation = hidden.VisibleAllocation(series, allocationMode, wholeAllocation);
+                        leavesSomethingOut |= !allocation.SequenceEqual(wholeAllocation);
 
                         IList<double> xs = [];
                         IList<double> ys = [];
@@ -446,6 +454,10 @@ namespace Zametek.ViewModel.ProjectPlan
 
             if (showMilestones)
             {
+                leavesSomethingOut |= graphCompilation
+                    .DependentActivities
+                    .Any(x => x.Duration == 0 && hidden.IsActivityHidden(x.Id));
+
                 List<IDependentActivity> milestones = [.. graphCompilation
                     .DependentActivities
                     .OrderBy(x => x.EarliestStartTime)
@@ -481,14 +493,23 @@ namespace Zametek.ViewModel.ProjectPlan
 
             IYAxis yAxis = BuildResourceChartYAxis(plotModel);
 
-            // With no series, the resource axis has the tick 0.
-            int tickCount = Math.Max(1, labels.Count);
+            // Each series that the chart shows adds 0 or 1 on a day. Thus, the top of the resource axis can be the count of
+            // these series, and the ticks go from 0 to that count, both included. With no series, the ticks are 0 and 1, as
+            // the axis goes from 0 to 1 (see the rectangle above). A tick above the highest headcount is outside the axis,
+            // and so the chart does not draw it.
+            int top = Math.Max(1, labels.Count);
+            int[] ticks = [.. Enumerable.Range(0, top + 1)];
 
             yAxis.SetTicks(
-                [.. Enumerable.Range(0, tickCount).Select(Convert.ToDouble)],
-                [.. Enumerable.Range(0, tickCount).Select(x => Convert.ToString(x))]);
+                [.. ticks.Select(Convert.ToDouble)],
+                [.. ticks.Select(x => x.ToString(CultureInfo.InvariantCulture))]);
 
             plotModel.Axes.AutoScale();
+
+            if (leavesSomethingOut)
+            {
+                plotModel.ShowFilteredNote();
+            }
 
             return plotModel.SetBaseTheme(baseTheme);
         }
@@ -821,7 +842,8 @@ namespace Zametek.ViewModel.ProjectPlan
                     rcm => rcm.ShowToday,
                     rcm => rcm.ShowMilestones,
                     rcm => rcm.m_CoreViewModel.BaseTheme,
-                    (x, _, _, _, _, _, _, _, _, _, _, _) => Unit.Default) // Do this as a workaround because WhenAnyValue cannot handle this many individual inputs.
+                    // Do this as a workaround because WhenAnyValue cannot handle this many individual inputs.
+                    (x, _, _, _, _, _, _, _, _, _, _, _) => Unit.Default)
                 // WhenAnyValue takes 12 inputs at most: the switches that hide parts of the plan come in a second stream.
                 // Its first value is skipped: the first value of the first stream starts the first build, which reads the
                 // switches as they are. Without the skip, the chart built twice when its subscriptions started.

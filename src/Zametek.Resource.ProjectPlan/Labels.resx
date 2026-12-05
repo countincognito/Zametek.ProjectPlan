@@ -279,6 +279,9 @@
   <data name="Label_FibonacciWeight" xml:space="preserve">
     <value>Fibonacci Weight</value>
   </data>
+  <data name="Label_FilteredChartNote" xml:space="preserve">
+    <value>Filtered: hidden parts are not shown</value>
+  </data>
   <data name="Label_FreeSlack" xml:space="preserve">
     <value>FS</value>
   </data>

@@ -333,7 +333,9 @@ namespace Zametek.Shell.ProjectPlan
             // background thread: the first resolution runs every view-model
             // constructor plus the initial empty-scenario reset and compile,
             // which must not land on the UI thread when the app resolves the
-            // singleton later.
+            // singleton later. The dock layout is not part of the build: the
+            // head calls RestoreLayout on the UI thread after it, because a
+            // floating tab of the saved layout has a window.
             Container.Resolve<IMainViewModel>();
         }
     }

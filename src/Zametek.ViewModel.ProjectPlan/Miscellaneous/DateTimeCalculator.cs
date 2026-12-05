@@ -687,8 +687,8 @@ namespace Zametek.ViewModel.ProjectPlan
         /// a plan of 46 activities, ran for more than 3 minutes (from the review of the branch, 2026-11-24).
         /// The counts run in the pipelines of the view models, where an exception ends the pipeline, and so a stopped calendar
         /// does not throw. It reads no more rules, and it takes each day that it has not read as a working day, so that each
-        /// count ends at once. Its dates are then wrong, and the job stops after the step (JobRunner). Each job has a calendar
-        /// of its own. The desktop does not set it.
+        /// count ends at once. Its dates are then wrong, and so the job stops after the step and does not store an output that
+        /// the step rendered (JobRunner). Each job has a calendar of its own. The desktop does not set it.
         /// </summary>
         public CancellationToken WorkCancellation { get; set; }
 

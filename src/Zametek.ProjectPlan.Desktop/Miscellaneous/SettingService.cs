@@ -327,6 +327,22 @@ namespace Zametek.ProjectPlan.Desktop
             }
         }
 
+        public override WindowPlacementModel? MainWindowPlacement
+        {
+            get
+            {
+                return m_AppSettingsModel.MainWindowPlacement;
+            }
+            set
+            {
+                lock (m_Lock)
+                {
+                    m_AppSettingsModel = m_AppSettingsModel with { MainWindowPlacement = value };
+                    SaveSettings();
+                }
+            }
+        }
+
         public override IReadOnlyList<string> RecentProjectFilePaths
         {
             get

@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Zametek.ViewModel.ProjectPlan
 {
     /// <summary>
-    /// The kinds of value that a cell of a workbook holds. A formula holds the kind of its result.
+    /// The kinds of value that a cell of a workbook holds. A formula holds the kind of the result that the file keeps of it.
     /// </summary>
     internal enum ImportCellKind
     {

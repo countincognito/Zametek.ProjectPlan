@@ -17,11 +17,11 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         [Theory]
         [InlineData("SECONDLY", RecurrenceFrequency.Secondly)]
         [InlineData("MINUTELY", RecurrenceFrequency.Minutely)]
-        [InlineData("HOURLY",   RecurrenceFrequency.Hourly)]
-        [InlineData("DAILY",    RecurrenceFrequency.Daily)]
-        [InlineData("WEEKLY",   RecurrenceFrequency.Weekly)]
-        [InlineData("MONTHLY",  RecurrenceFrequency.Monthly)]
-        [InlineData("YEARLY",   RecurrenceFrequency.Yearly)]
+        [InlineData("HOURLY", RecurrenceFrequency.Hourly)]
+        [InlineData("DAILY", RecurrenceFrequency.Daily)]
+        [InlineData("WEEKLY", RecurrenceFrequency.Weekly)]
+        [InlineData("MONTHLY", RecurrenceFrequency.Monthly)]
+        [InlineData("YEARLY", RecurrenceFrequency.Yearly)]
         public void ParseFrequency_KnownToken_ReturnsExpectedFrequency(string token, RecurrenceFrequency expected)
         {
             RecurrencePatternHelper.ParseFrequency(token).ShouldBe(expected);
@@ -93,13 +93,13 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         #region ToRecurrenceDay / ToDayOfWeek round-trips
 
         [Theory]
-        [InlineData(DayOfWeek.Monday,    RecurrenceDay.MO)]
-        [InlineData(DayOfWeek.Tuesday,   RecurrenceDay.TU)]
+        [InlineData(DayOfWeek.Monday, RecurrenceDay.MO)]
+        [InlineData(DayOfWeek.Tuesday, RecurrenceDay.TU)]
         [InlineData(DayOfWeek.Wednesday, RecurrenceDay.WE)]
-        [InlineData(DayOfWeek.Thursday,  RecurrenceDay.TH)]
-        [InlineData(DayOfWeek.Friday,    RecurrenceDay.FR)]
-        [InlineData(DayOfWeek.Saturday,  RecurrenceDay.SA)]
-        [InlineData(DayOfWeek.Sunday,    RecurrenceDay.SU)]
+        [InlineData(DayOfWeek.Thursday, RecurrenceDay.TH)]
+        [InlineData(DayOfWeek.Friday, RecurrenceDay.FR)]
+        [InlineData(DayOfWeek.Saturday, RecurrenceDay.SA)]
+        [InlineData(DayOfWeek.Sunday, RecurrenceDay.SU)]
         public void ToRecurrenceDay_ToDayOfWeek_RoundTrips(DayOfWeek dotNetDay, RecurrenceDay expected)
         {
             RecurrenceDay recurrenceDay = RecurrencePatternHelper.ToRecurrenceDay(dotNetDay);
@@ -114,11 +114,11 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         [Theory]
         [InlineData(RecurrenceFrequency.Secondly, "SECONDLY")]
         [InlineData(RecurrenceFrequency.Minutely, "MINUTELY")]
-        [InlineData(RecurrenceFrequency.Hourly,   "HOURLY")]
-        [InlineData(RecurrenceFrequency.Daily,    "DAILY")]
-        [InlineData(RecurrenceFrequency.Weekly,   "WEEKLY")]
-        [InlineData(RecurrenceFrequency.Monthly,  "MONTHLY")]
-        [InlineData(RecurrenceFrequency.Yearly,   "YEARLY")]
+        [InlineData(RecurrenceFrequency.Hourly, "HOURLY")]
+        [InlineData(RecurrenceFrequency.Daily, "DAILY")]
+        [InlineData(RecurrenceFrequency.Weekly, "WEEKLY")]
+        [InlineData(RecurrenceFrequency.Monthly, "MONTHLY")]
+        [InlineData(RecurrenceFrequency.Yearly, "YEARLY")]
         public void ToFrequencyToken_AllFrequencies_ReturnExpectedTokens(RecurrenceFrequency freq, string expectedToken)
         {
             RecurrencePatternHelper.ToFrequencyToken(freq).ShouldBe(expectedToken);
@@ -246,7 +246,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         {
             var model = new RecurrenceRuleModel
             {
-                Frequency  = RecurrenceFrequency.Monthly,
+                Frequency = RecurrenceFrequency.Monthly,
                 ByMonthDay = [-1],
             };
             string pattern = RecurrencePatternHelper.ToPattern(model);

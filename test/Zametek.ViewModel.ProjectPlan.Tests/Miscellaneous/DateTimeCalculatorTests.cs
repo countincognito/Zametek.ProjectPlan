@@ -102,7 +102,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void AddDays_CustomCalendar_WithWeekendRule_SkipsWeekends()
         {
             var weekendHoliday = new HolidayModel
-        {
+            {
                 Id = 1,
                 RecurrencePattern = "FREQ=WEEKLY;BYDAY=SA,SU",
             };
@@ -202,7 +202,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         [InlineData(5)]
         [InlineData(10)]
         public void AddDays_CountDays_Weekends_AreSymmetric(int n)
-            {
+        {
             var calc = CreateCalc();
             calc.NonWorkingDayMode = NonWorkingDayMode.Weekends;
             var result = calc.AddDays(s_Monday, n);

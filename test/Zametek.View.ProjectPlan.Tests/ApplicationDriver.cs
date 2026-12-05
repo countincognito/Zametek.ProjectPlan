@@ -1,5 +1,7 @@
 using Autofac;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -30,6 +32,8 @@ namespace Zametek.View.ProjectPlan.Tests
             m_Window = window;
             m_Fixture = fixture;
             m_Dialogs = container.Resolve<TestDialogService>();
+            Settings = container.Resolve<TestSettingService>();
+            GridLayouts = container.Resolve<IDataGridLayoutManager>();
             Main = container.Resolve<IMainViewModel>();
             Core = container.Resolve<ICoreViewModel>();
             Project = container.Resolve<IProjectScenarioManagerViewModel>();
@@ -37,11 +41,16 @@ namespace Zametek.View.ProjectPlan.Tests
             EarnedValue = container.Resolve<IEarnedValueChartManagerViewModel>();
             Activities = container.Resolve<IActivitiesManagerViewModel>();
             Resources = container.Resolve<IResourceSettingsManagerViewModel>();
+            ResourceMetrics = container.Resolve<IResourceMetricManagerViewModel>();
             Effort = container.Resolve<IEffortTrackingManagerViewModel>();
             Progress = container.Resolve<IProgressTrackingManagerViewModel>();
             ArrowGraph = (InteractiveGraphViewModel)((ArrowGraphManagerViewModel)container.Resolve<IArrowGraphManagerViewModel>()).Interactive;
             VertexGraph = (InteractiveGraphViewModel)((VertexGraphManagerViewModel)container.Resolve<IVertexGraphManagerViewModel>()).Interactive;
         }
+
+        public TestSettingService Settings { get; }
+
+        public IDataGridLayoutManager GridLayouts { get; }
 
         public IMainViewModel Main { get; }
 
@@ -56,6 +65,8 @@ namespace Zametek.View.ProjectPlan.Tests
         public IActivitiesManagerViewModel Activities { get; }
 
         public IResourceSettingsManagerViewModel Resources { get; }
+
+        public IResourceMetricManagerViewModel ResourceMetrics { get; }
 
         public IEffortTrackingManagerViewModel Effort { get; }
 
@@ -152,6 +163,77 @@ namespace Zametek.View.ProjectPlan.Tests
             var dockable = (IDockable)toolViewModel;
             dockable.Factory.ShouldNotBeNull().SetActiveDockable(dockable);
             await SettleAsync();
+        }
+
+        /// <summary>
+        /// The tab that is on show in the dock of this tab.
+        /// </summary>
+        public static IDockable? TabOnShowBeside(object toolViewModel) =>
+            ((IDock)((IDockable)toolViewModel).Owner.ShouldNotBeNull()).ActiveDockable;
+
+        /// <summary>
+        /// The grid with this name. Only the grid of a tab that is on show is in the visual tree.
+        /// </summary>
+        public DataGrid GridOnShow(string gridName) =>
+            m_Window.GetVisualDescendants().OfType<DataGrid>().FirstOrDefault(x => x.Name == gridName)
+                ?? throw new InvalidOperationException($@"The grid {gridName} is not on show.");
+
+        /// <summary>
+        /// The window, for a test that sends the pointer to a control that is on show.
+        /// </summary>
+        public Window Window => m_Window;
+
+        /// <summary>
+        /// The view of the Gantt chart. Only the view of a tab that is on show is in the visual tree.
+        /// </summary>
+        public GanttChartManagerView GanttViewOnShow() =>
+            m_Window.GetVisualDescendants().OfType<GanttChartManagerView>().FirstOrDefault()
+                ?? throw new InvalidOperationException(@"The Gantt chart is not on show.");
+
+        /// <summary>
+        /// Turns the mouse wheel over the middle of the grid. A positive number of notches scrolls down.
+        /// </summary>
+        public async Task WheelAsync(string gridName, int notches)
+        {
+            DataGrid grid = GridOnShow(gridName);
+            Point middle = grid.TranslatePoint(new Point(grid.Bounds.Width / 2, grid.Bounds.Height / 2), m_Window).ShouldNotBeNull();
+            m_Window.MouseWheel(middle, new Vector(0, -notches));
+            await SettleAsync();
+        }
+
+        /// <summary>
+        /// The item of the top row of the grid. The rows that the grid shows are the visible rows of its presenter that are in
+        /// its bounds. When half of the first row or more is above the top edge, the next row is the top row.
+        /// </summary>
+        public object TopItemOf(string gridName) => TopItemOf(GridOnShow(gridName));
+
+        /// <summary>
+        /// The item of the top row of this grid, also when it leaves the visual tree.
+        /// </summary>
+        public static object TopItemOf(DataGrid grid) => RowsOnShow(grid)
+            .Where(x => -x.Bounds.Top < x.Bounds.Height / 2)
+            .Select(x => x.DataContext)
+            .First()
+            .ShouldNotBeNull();
+
+        /// <summary>
+        /// The number of rows that the grid shows completely.
+        /// </summary>
+        public int CompleteRowCountOf(string gridName)
+        {
+            DataGrid grid = GridOnShow(gridName);
+            DataGridRowsPresenter presenter = grid.GetVisualDescendants().OfType<DataGridRowsPresenter>().Single();
+            return RowsOnShow(grid).Count(x => x.Bounds.Top >= 0 && x.Bounds.Bottom <= presenter.Bounds.Height);
+        }
+
+        private static List<DataGridRow> RowsOnShow(DataGrid grid)
+        {
+            DataGridRowsPresenter presenter = grid.GetVisualDescendants().OfType<DataGridRowsPresenter>().Single();
+            List<DataGridRow> rows = [.. presenter.Children.OfType<DataGridRow>()
+                .Where(x => x.IsVisible && x.Bounds.Bottom > 0 && x.Bounds.Top < presenter.Bounds.Height)
+                .OrderBy(x => x.Bounds.Top)];
+            rows.ShouldNotBeEmpty($@"the rows that the grid {grid.Name} shows");
+            return rows;
         }
 
         private MultiComboBox FilterBoxOnShow(object chartViewModel) =>

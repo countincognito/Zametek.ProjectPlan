@@ -10,7 +10,7 @@ namespace Zametek.Common.ProjectPlan
     public static class AppVersion
     {
         /// <summary>
-        /// The version, for example 0.11.0-beta.3: the informational version of this assembly, with no hash of a commit.
+        /// The version, for example 0.11.0-rc.1: the informational version of this assembly, with no hash of a commit.
         /// </summary>
         public static string Text { get; } = Read(typeof(AppVersion).Assembly);
 

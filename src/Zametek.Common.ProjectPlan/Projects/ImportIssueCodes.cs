@@ -42,6 +42,13 @@ namespace Zametek.Common.ProjectPlan
         /// <summary>A cell holds an error of Excel (for example #N/A).</summary>
         public const string ExcelError = @"excelError";
 
+        /// <summary>
+        /// A cell holds a formula, and the file keeps no result of it. The cell is a title, or it is in a column that the import
+        /// reads. The import does not calculate formulas, and it stops at the first such cell. In a column that the import does
+        /// not read, such a formula is a blank cell.
+        /// </summary>
+        public const string FormulaWithoutResult = @"formulaWithoutResult";
+
         /// <summary>A cell does not hold a whole number.</summary>
         public const string NotAWholeNumber = @"notAWholeNumber";
 

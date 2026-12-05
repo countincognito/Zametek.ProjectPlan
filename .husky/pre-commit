@@ -3,6 +3,13 @@
 
 echo "Running pre-commit checks..."
 
+echo "-> Checking whitespace..."
+dotnet format whitespace --verify-no-changes --verbosity quiet Zametek.ProjectPlan.slnf
+if [ $? -ne 0 ]; then
+  echo "Whitespace check failed. Run 'dotnet format whitespace' to fix."
+  exit 1
+fi
+
 echo "-> Checking code style..."
 dotnet format style --verify-no-changes --verbosity quiet Zametek.ProjectPlan.slnf
 if [ $? -ne 0 ]; then
