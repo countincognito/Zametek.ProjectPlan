@@ -23,7 +23,7 @@ A stage is one release, or a small number of releases with one subject. The numb
 
 ## Stage 1: 0.11.0
 
-The release candidate 0.11.0-rc.1, and then the final release. Four entries in other sections also have a part in this stage. T094 and T080 give two checks: an open cell edit in a hidden grid, and the outputs of a stopped job (both done on 2026-12-04). The release workflow now checks CI for the commit of the tag, and the tag of 0.11.0-rc.1 is the first run of that check (T074). T020 gives the build of the packages before the tag.
+The release candidate 0.11.0-rc.1, and then the final release. Four entries in other sections also have a part in this stage. T094 and T080 give two checks: an open cell edit in a hidden grid, and the outputs of a stopped job (both done on 2026-12-04). The release workflow now checks CI for the commit of the tag (T074). The check passed in its first run, at the tag of 0.11.0-rc.1 on 2026-12-05. T020 gives the build of the packages before the tag.
 
 **Planned**
 
@@ -75,7 +75,7 @@ This work changes nothing that a user sees. It goes with the stage that is open.
 - [T054](TODO.md#t054) Make a compiler warning stop the build. *Do this first: it protects each later stage.*
 - [T053](TODO.md#t053) Keep the versions of the packages in one file, and let Dependabot watch NuGet. *Do this before stage 3: the upgrade of the platform changes many versions.*
 - [T052](TODO.md#t052) Build and test on Windows in CI, and collect the coverage. *Do this before stage 3.*
-- [T074](TODO.md#t074) Let the release workflow check CI, and decide on provenance and signatures. *The release workflow checks CI for the commit of the tag. Its first run, at the tag of 0.11.0-rc.1, is in stage 1. A signature costs money, and the maintainer decides.*
+- [T074](TODO.md#t074) Let the release workflow check CI, and decide on provenance and signatures. *The release workflow checks CI for the commit of the tag. The first run of this check passed in stage 1, at the tag of 0.11.0-rc.1, on 2026-12-05. A signature costs money, and the maintainer decides.*
 - [T020](TODO.md#t020) Build the packages as a step of each release. *A step of each release that has an MSI or an MSIX. The MSI in the release workflow is a possible change.*
 - [T072](TODO.md#t072) Keep the notices of the other parties current. *The maintainer decided to keep the single file (the LGPL of MPXJ).*
 - [T071](TODO.md#t071) Do three smaller things for the build and the packages.
