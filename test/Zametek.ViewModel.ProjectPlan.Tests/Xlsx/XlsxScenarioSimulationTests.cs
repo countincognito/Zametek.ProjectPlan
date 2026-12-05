@@ -416,6 +416,26 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             ]);
         }
 
+        // The importer reads a column of the weight of a group of paths by its title, which is not one of the titles of the
+        // histogram that it knows. A formula with no kept result there stops the import, as in each column that the importer
+        // reads. A column of the person who made the workbook is not examined: its formula comes first, and it is no problem.
+        [Fact]
+        public void Import_Given_AFormulaWithNoKeptResultInAColumnOfAWeight_Then_TheImportIsCancelledAtThatCell()
+        {
+            string histogram = Resource.ProjectPlan.Reporting.Reporting_WorksheetSimulationHistogram;
+            byte[] workbook = new XlsxPackageBuilder()
+                .Sheet(Resource.ProjectPlan.Reporting.Reporting_WorksheetSimulationStatistics, s => s.Table([nameof(SimulationSummaryModel.IterationCount)], [10]))
+                .Sheet(histogram, s => s
+                    .Row(1, ("A", XlsxCellSpec.TitleOf(nameof(SimulationHistogramBinModel.FirstFinishTime))), ("B", XlsxCellSpec.TitleOf(@"My own notes")), ("C", XlsxCellSpec.TitleOf(@"PathGroupWeight1")))
+                    .Row(2, ("A", XlsxCellSpec.NumberOf(50.0)), ("B", XlsxCellSpec.FormulaOnly(@"2+3")), ("C", XlsxCellSpec.FormulaOnly(@"A2*2"))))
+                .Build();
+
+            ScenarioImportException failure = Should.Throw<ScenarioImportException>(() => Import(workbook));
+
+            failure.Issues.Select(x => (x.Code, x.Sheet, x.Cell, x.ColumnTitle)).ShouldBe(
+                [(ImportIssueCodes.FormulaWithoutResult, histogram, @"C2", @"PathGroupWeight1")]);
+        }
+
         [Fact]
         public void Export_Given_TheSameResultAtTheSameTime_Then_TheWorkbooksAreIdentical()
         {

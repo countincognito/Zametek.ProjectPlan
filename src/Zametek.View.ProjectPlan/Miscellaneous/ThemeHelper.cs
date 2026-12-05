@@ -1,4 +1,4 @@
-﻿using Avalonia.Platform;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Semi.Avalonia;
 using Zametek.Utility;

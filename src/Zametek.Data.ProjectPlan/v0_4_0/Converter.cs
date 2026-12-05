@@ -1,4 +1,4 @@
-﻿using Zametek.Resource.ProjectPlan;
+using Zametek.Resource.ProjectPlan;
 
 namespace Zametek.Data.ProjectPlan.v0_4_0
 {

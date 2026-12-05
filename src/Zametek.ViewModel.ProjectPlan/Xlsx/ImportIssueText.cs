@@ -59,6 +59,8 @@ namespace Zametek.ViewModel.ProjectPlan
 
         internal static string ExcelError(string value) => Say(Resource.ProjectPlan.Messages.Message_ImportExcelError, value);
 
+        internal static string FormulaWithoutResult() => Resource.ProjectPlan.Messages.Message_ImportFormulaWithoutResult;
+
         internal static string MissingValue() => Resource.ProjectPlan.Messages.Message_ImportMissingValue;
 
         internal static string DuplicateId(int id, int row) => Say(Resource.ProjectPlan.Messages.Message_ImportDuplicateId, id, row);

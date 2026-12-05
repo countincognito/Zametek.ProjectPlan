@@ -60,12 +60,12 @@ namespace Zametek.Engine.ProjectPlan.Tests
             return (result, sink);
         }
 
-        public static TheoryData<JobOutput> EveryOutputButTheLast
+        public static TheoryData<JobOutput> EveryOutputKind
         {
             get
             {
                 var data = new TheoryData<JobOutput>();
-                foreach (JobOutput output in Enum.GetValues<JobOutput>().SkipLast(1))
+                foreach (JobOutput output in Enum.GetValues<JobOutput>())
                 {
                     data.Add(output);
                 }
@@ -609,6 +609,53 @@ namespace Zametek.Engine.ProjectPlan.Tests
         }
 
         [Fact]
+        public async Task RunAsync_Given_AnActivityThatIsHiddenFromTheCharts_Then_TheImagesOfTheChartsSayThatTheyDoNotShowIt()
+        {
+            // The note of T086 is in the image itself: zpp and the server write it too. With "Show Hidden" on, or with no
+            // hidden part, an image has no note.
+            await using ServiceProvider services = BuildServices();
+            string note = Resource.ProjectPlan.Labels.Label_FilteredChartNote;
+
+            async Task<(string Gantt, string Resources)> ChartsAsync(bool hide, bool showHidden)
+            {
+                JObject plan = JObject.Parse(await File.ReadAllTextAsync(AssetPath(@"estimated.zpp")));
+                string current = (string)plan[@"Current"]!;
+                JToken scenario = plan[@"Files"]!.Single(x => (string)x[@"NodeId"]! == current)[@"Scenario"]!;
+                scenario[@"DependentActivities"]!
+                    .Single(x => (string)x[@"Activity"]![@"Name"]! == @"Docs")[@"Activity"]![@"IsHiddenFromCharts"] = hide;
+                JObject displaySettings = (JObject?)scenario[@"DisplaySettings"] ?? throw new InvalidOperationException(@"No display settings.");
+                displaySettings[@"GanttChartShowHidden"] = showHidden;
+                displaySettings[@"ResourceChartShowHidden"] = showHidden;
+                await using var input = new MemoryStream(Encoding.UTF8.GetBytes(plan.ToString()));
+                var sink = new MemoryJobSink();
+
+                JobResult result = await services.GetRequiredService<JobRunner>().RunAsync(
+                    new JobRequest
+                    {
+                        Input = input,
+                        GanttChart = new ChartOutputRequest(ChartImageFormat.Svg, 800, 600),
+                        ResourceChart = new ChartOutputRequest(ChartImageFormat.Svg, 800, 600),
+                    },
+                    sink);
+
+                result.Status.ShouldBe(JobStatus.Succeeded);
+                return (Encoding.UTF8.GetString(sink[JobOutput.GanttChart]), Encoding.UTF8.GetString(sink[JobOutput.ResourceChart]));
+            }
+
+            (string gantt, string resources) = await ChartsAsync(hide: false, showHidden: false);
+            gantt.ShouldNotContain(note);
+            resources.ShouldNotContain(note);
+
+            (gantt, resources) = await ChartsAsync(hide: true, showHidden: false);
+            gantt.ShouldContain(note);
+            resources.ShouldContain(note);
+
+            (gantt, resources) = await ChartsAsync(hide: true, showHidden: true);
+            gantt.ShouldNotContain(note);
+            resources.ShouldNotContain(note);
+        }
+
+        [Fact]
         public async Task RunAsync_Given_BrokenPlan_Then_ReportsCompilationErrorsAndProducesNothing()
         {
             await using ServiceProvider services = BuildServices();
@@ -937,15 +984,18 @@ namespace Zametek.Engine.ProjectPlan.Tests
         }
 
         [Theory]
-        [MemberData(nameof(EveryOutputButTheLast))]
-        public async Task RunAsync_Given_CancellationWhileAnOutputIsProduced_Then_ItIsTheLastOneProduced(JobOutput cancelledDuring)
+        [MemberData(nameof(EveryOutputKind))]
+        public async Task RunAsync_Given_CancellationWhileAnOutputIsRendered_Then_ItIsNotStoredAndTheOutputsBeforeItAre(JobOutput cancelledDuring)
         {
-            // The output under way is finished and handed over; the next one is never started.
+            // The render under way runs to its end, but the sink stores none of it, and the next output is never started.
+            // A calendar that the cancel stopped counts each day that remains as a working day
+            // (DateTimeCalculator.WorkCancellation), and so the dates of that output can be wrong. The cancel comes at the
+            // first bytes of the render, and thus after any check that the job makes before the render.
             await using ServiceProvider services = BuildServices();
             using var cancellation = new CancellationTokenSource();
             var sink = new MemoryJobSink
             {
-                OnWrite = output =>
+                OnRender = output =>
                 {
                     if (output == cancelledDuring)
                     {
@@ -957,24 +1007,25 @@ namespace Zametek.Engine.ProjectPlan.Tests
             await Should.ThrowAsync<OperationCanceledException>(
                 () => RunAsync(services.GetRequiredService<JobRunner>(), @"two-scenarios.zpp", EveryOutput, sink, cancellation.Token));
 
-            sink.Outputs.Select(x => x.Output).ShouldBe(Enum.GetValues<JobOutput>().TakeWhile(x => x != cancelledDuring).Append(cancelledDuring));
+            sink.Outputs.Select(x => x.Output).ShouldBe(Enum.GetValues<JobOutput>().TakeWhile(x => x != cancelledDuring));
+            sink.Outputs.ShouldAllBe(x => x.Content.Length > 0);
             sink.Messages.ShouldBeEmpty();
         }
 
-        [Fact]
-        public async Task RunAsync_Given_CancellationWhileTheLastOutputIsProduced_Then_ItIsProducedAndTheJobStops()
+        [Theory]
+        [MemberData(nameof(EveryOutputKind))]
+        public async Task RunAsync_Given_CancellationAfterAnOutputIsRendered_Then_ItIsStoredAndTheJobStopsAtTheNextCheck(JobOutput cancelledAfter)
         {
-            // The last output under way is finished and handed over, and then the job stops with no result. A calendar that
-            // the cancel stopped counts each day that remains as a working day (DateTimeCalculator.WorkCancellation), and so
-            // the dates of that output and of the metrics can be wrong. Before, the job completed with them.
+            // The output was rendered before the cancel, and so its dates are correct: the sink stores it. The next output
+            // is never started, and a job that is cancelled after its last output stops with no result, because the
+            // calendar stopped and its metrics can be wrong.
             await using ServiceProvider services = BuildServices();
             using var cancellation = new CancellationTokenSource();
-            JobOutput last = Enum.GetValues<JobOutput>().Last();
             var sink = new MemoryJobSink
             {
-                OnWrite = output =>
+                OnRendered = output =>
                 {
-                    if (output == last)
+                    if (output == cancelledAfter)
                     {
                         cancellation.Cancel();
                     }
@@ -984,7 +1035,7 @@ namespace Zametek.Engine.ProjectPlan.Tests
             await Should.ThrowAsync<OperationCanceledException>(
                 () => RunAsync(services.GetRequiredService<JobRunner>(), @"two-scenarios.zpp", EveryOutput, sink, cancellation.Token));
 
-            sink.Outputs.Select(x => x.Output).ShouldBe(Enum.GetValues<JobOutput>());
+            sink.Outputs.Select(x => x.Output).ShouldBe(Enum.GetValues<JobOutput>().TakeWhile(x => x != cancelledAfter).Append(cancelledAfter));
             sink.Messages.ShouldBeEmpty();
         }
 

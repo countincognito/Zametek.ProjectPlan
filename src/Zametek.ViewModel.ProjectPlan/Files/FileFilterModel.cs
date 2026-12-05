@@ -1,4 +1,4 @@
-﻿using Zametek.Contract.ProjectPlan;
+using Zametek.Contract.ProjectPlan;
 
 namespace Zametek.ViewModel.ProjectPlan
 {

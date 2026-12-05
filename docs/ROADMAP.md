@@ -23,16 +23,10 @@ A stage is one release, or a small number of releases with one subject. The numb
 
 ## Stage 1: 0.11.0
 
-The release candidate 0.11.0-rc.1, and then the final release. Four entries in other sections also have a part in this stage. T094 and T080 give two checks: an open cell edit in a hidden grid, and the outputs of a stopped job. T074 gives the check of CI in the release workflow, and T020 gives the build of the packages before the tag.
+The release candidate 0.11.0-rc.1, and then the final release. Four entries in other sections also have a part in this stage. T094 and T080 give two checks: an open cell edit in a hidden grid, and the outputs of a stopped job (both done on 2026-12-04). The release workflow now checks CI for the commit of the tag, and the tag of 0.11.0-rc.1 is the first run of that check (T074). T020 gives the build of the packages before the tag.
 
 **Planned**
 
-- [T086](TODO.md#t086) Say on a chart that it does not show hidden parts.
-- [T085](TODO.md#t085) Give a tick to the top of the resource axis.
-- [T084](TODO.md#t084) Stop the pan of the Gantt chart when the window loses the pointer capture. *If the cause is inside ScottPlot, report it there and leave the pan as it is.*
-- [T096](TODO.md#t096) Put the edge of the tracked progress on a Gantt bar at the date of the completed working days. *Issue 126.*
-- [T070](TODO.md#t070) Refuse a workbook that has a formula with no kept result.
-- [T095](TODO.md#t095) Keep the place, the size and the state of the main window. *Issue 135. The last change of the source before the freeze.*
 - [T073](TODO.md#t073) Make sure that the MSI does not repair itself for a second user. *A check at the install of the final release.*
 - [T043](TODO.md#t043) Install the MSI of the final 0.11.0 over a 0.11.0 pre-release. *A check at the install of the final release.*
 
@@ -42,18 +36,21 @@ Corrections from the reviews, and three small additions to the outputs. No chang
 
 **Planned**
 
-- [T094](TODO.md#t094) Examine the other behaviors of a grid that Dock keeps, and keep the sort of a grid. *The check of an open cell edit in a hidden grid is in stage 1.*
+- [T094](TODO.md#t094) Examine the other behaviors of a grid that Dock keeps, and keep the sort of a grid. *The check of an open cell edit in a hidden grid was done in stage 1, on 2026-12-04.*
 - [T079](TODO.md#t079) Do two smaller things for the desktop application.
+- [T099](TODO.md#t099) Let the user set the time between two recovery copies. *The maintainer asked for the entry on 2026-12-04.*
+- [T101](TODO.md#t101) Examine the place of the main window with two screens, with a scaling other than 100 %, and on macOS and Linux. *The maintainer asked for the entry on 2026-12-04.*
 - [T067](TODO.md#t067) Do three smaller things from the review of 0.11.0-beta.2.
 - [T065](TODO.md#t065) Find where an exception of a `DispatcherTimer` goes.
 - [T068](TODO.md#t068) Do the checks of the dates in the application. *The maintainer decided on 2026-12-02 to do this.*
 - [T060](TODO.md#t060) Do two smaller things for input that is not trusted.
 - [T083](TODO.md#t083) Read a project file one time.
 - [T081](TODO.md#t081) Let one reader read the holiday rules.
-- [T080](TODO.md#t080) Stop the work of the calendar in each program, and check the outputs of a stopped job. *The check of the outputs of a stopped job is in stage 1. The time limit of a load needs a design.*
+- [T080](TODO.md#t080) Stop the work of the calendar in each program. *The correction of the outputs of a stopped job was done in stage 1, on 2026-12-04. The time limit of a load needs a design.*
 - [T046](TODO.md#t046) Stop the cache of non-working days from taking a gap as known.
 - [T037](TODO.md#t037) Let the date of the target in the dock "Simulation" write the target date.
 - [T036](TODO.md#t036) Put Inter into the chart SVG files.
+- [T100](TODO.md#t100) Examine a tracker percentage outside 0 to 100 that comes from a file. *The maintainer asked for the entry on 2026-12-04.*
 - [T006](TODO.md#t006) Show the problems of an import in a window of their own.
 - [T005](TODO.md#t005) Write the report of the import problems from `zpp`.
 - [T004](TODO.md#t004) Report the problems of an MS Project import in the same way.
@@ -78,7 +75,7 @@ This work changes nothing that a user sees. It goes with the stage that is open.
 - [T054](TODO.md#t054) Make a compiler warning stop the build. *Do this first: it protects each later stage.*
 - [T053](TODO.md#t053) Keep the versions of the packages in one file, and let Dependabot watch NuGet. *Do this before stage 3: the upgrade of the platform changes many versions.*
 - [T052](TODO.md#t052) Build and test on Windows in CI, and collect the coverage. *Do this before stage 3.*
-- [T074](TODO.md#t074) Let the release workflow check CI, and decide on provenance and signatures. *The check of CI for the commit of the tag is in stage 1. A signature costs money, and the maintainer decides.*
+- [T074](TODO.md#t074) Let the release workflow check CI, and decide on provenance and signatures. *The release workflow checks CI for the commit of the tag. Its first run, at the tag of 0.11.0-rc.1, is in stage 1. A signature costs money, and the maintainer decides.*
 - [T020](TODO.md#t020) Build the packages as a step of each release. *A step of each release that has an MSI or an MSIX. The MSI in the release workflow is a possible change.*
 - [T072](TODO.md#t072) Keep the notices of the other parties current. *The maintainer decided to keep the single file (the LGPL of MPXJ).*
 - [T071](TODO.md#t071) Do three smaller things for the build and the packages.

@@ -822,6 +822,9 @@
   <data name="Message_ImportExcelError" xml:space="preserve">
     <value>The cell holds the Excel error {0}.</value>
   </data>
+  <data name="Message_ImportFormulaWithoutResult" xml:space="preserve">
+    <value>The cell holds a formula with no result in the file, and the import does not calculate formulas. Open the workbook in Excel and save it, or replace the formulas with their values.</value>
+  </data>
   <data name="Message_ImportMissingValue" xml:space="preserve">
     <value>The cell is blank, but this column needs a value.</value>
   </data>

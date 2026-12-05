@@ -2,6 +2,7 @@ using Shouldly;
 using System;
 using System.IO;
 using Xunit;
+using Zametek.Common.ProjectPlan;
 using Zametek.Data.ProjectPlan;
 
 namespace Zametek.ViewModel.ProjectPlan.Tests
@@ -94,6 +95,53 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
 
             service.SettingsReadFailure.ShouldBeNull();
             service.UnreadableSettingsFilename.ShouldBeNull();
+        }
+
+        // A settings file from before the place of the main window: nothing is saved, and the start is as before.
+        [Fact]
+        public void Constructor_Given_ASettingsFileWithNoMainWindowPlacement_Then_NothingIsSaved()
+        {
+            File.WriteAllText(m_Filename, $@"{{ ""Version"": ""{Versions.AppSettingsLatest}"", ""SelectedTheme"": ""Dark"" }}");
+
+            var service = new CoreViewModelFixture.TestSettingService(m_Filename);
+
+            service.SettingsReadFailure.ShouldBeNull();
+            service.MainWindowPlacement.ShouldBeNull();
+            MainWindowPlacementRule.Decide(service.MainWindowPlacement, [new(0, 0, 1920, 1040, 1.0, true)])
+                .ShouldBeSameAs(MainWindowStart.AsBefore);
+        }
+
+        [Fact]
+        public void Constructor_Given_ASettingsFileWithAMainWindowPlacement_Then_ItIsRead()
+        {
+            File.WriteAllText(
+                m_Filename,
+                $@"{{ ""Version"": ""{Versions.AppSettingsLatest}"", ""MainWindowPlacement"": {{ ""X"": -1500.0, ""Y"": 100.0, ""Width"": 1280.0, ""Height"": 800.0, ""IsMaximized"": true }} }}");
+
+            var service = new CoreViewModelFixture.TestSettingService(m_Filename);
+
+            service.SettingsReadFailure.ShouldBeNull();
+            service.MainWindowPlacement.ShouldBe(new WindowPlacementModel { X = -1500, Y = 100, Width = 1280, Height = 800, IsMaximized = true });
+        }
+
+        // Numbers that a person can write into the file: the file is read, and the start ignores the value.
+        [Theory]
+        [InlineData(@"{ ""X"": NaN, ""Y"": 100.0, ""Width"": 1280.0, ""Height"": 800.0 }")]
+        [InlineData(@"{ ""X"": 1e15, ""Y"": 100, ""Width"": 1280, ""Height"": 800 }")]
+        [InlineData(@"{ ""X"": 0, ""Y"": 0, ""Width"": 0, ""Height"": -5 }")]
+        [InlineData(@"{ ""X"": 0, ""Y"": 0, ""Width"": Infinity, ""Height"": 1e308 }")]
+        [InlineData(@"{ ""X"": 0, ""Y"": 0 }")]
+        [InlineData(@"{ }")]
+        public void Constructor_Given_AMainWindowPlacementThatIsNotAPlace_Then_TheFileIsReadAndTheStartIsAsBefore(string placement)
+        {
+            File.WriteAllText(m_Filename, $@"{{ ""Version"": ""{Versions.AppSettingsLatest}"", ""SelectedTheme"": ""Dark"", ""MainWindowPlacement"": {placement} }}");
+
+            var service = new CoreViewModelFixture.TestSettingService(m_Filename);
+
+            service.SettingsReadFailure.ShouldBeNull();
+            service.MainWindowPlacement.ShouldNotBeNull();
+            MainWindowPlacementRule.Decide(service.MainWindowPlacement, [new(0, 0, 1920, 1040, 1.0, true)])
+                .ShouldBeSameAs(MainWindowStart.AsBefore);
         }
     }
 }

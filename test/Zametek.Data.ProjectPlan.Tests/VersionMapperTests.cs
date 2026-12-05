@@ -394,6 +394,12 @@ namespace Zametek.Data.ProjectPlan.Tests
             roundTripped.Version.ShouldBe(@"v0.6.1");
             roundTripped.RecentProjectFilePaths.ShouldBe(original.RecentProjectFilePaths);
             roundTripped.CompilationTimeoutMilliseconds.ShouldBe(original.CompilationTimeoutMilliseconds);
+
+            // A nested record: the fill gives it values that are not the defaults, and the comparison walks into it.
+            original.MainWindowPlacement.ShouldNotBeNull();
+            original.MainWindowPlacement.IsMaximized.ShouldBeTrue();
+            roundTripped.MainWindowPlacement.ShouldBe(original.MainWindowPlacement);
+            roundTripped.MainWindowPlacement.ShouldNotBeSameAs(original.MainWindowPlacement);
         }
 
         [Fact]
@@ -607,6 +613,7 @@ namespace Zametek.Data.ProjectPlan.Tests
                 RecentProjectFilePaths = [],
                 CompilationTimeoutMilliseconds = defaults.CompilationTimeoutMilliseconds,
                 KeepRecoveryCopy = defaults.KeepRecoveryCopy,
+                MainWindowPlacement = defaults.MainWindowPlacement,
             };
 
             ModelReflection.Differences(expected, roundTripped, c_VersionStamp).ShouldBeEmpty();

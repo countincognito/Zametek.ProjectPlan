@@ -6,29 +6,56 @@ This file lists the maintainer-internal engineering intents that must version wi
 
 Each open entry has a number in its title, for example T035, and an anchor with the same name in lower case (`t035`). An entry keeps its number until it is complete or declined, and no later entry gets that number again. A new entry takes the next free number. When the maintainer declines an entry, the entry leaves the list. [Declined entries](#declined-entries) then keeps one line for it. `RoadmapTests` holds this file, the list of the graph library and the roadmap to these rules.
 
-The next free number is T099.
+The next free number is T102.
 
-- [ ] <a id="t096"></a>**T096. Put the edge of the tracked progress on a Gantt bar at the date of the completed working days** *(2026-12-02, from [issue 126](https://github.com/countincognito/Zametek.ProjectPlan/issues/126) of the repository)*
+- [ ] <a id="t101"></a>**T101. Examine the place of the main window with two screens, with a scaling other than 100 %, and on macOS and Linux** *(2026-12-04, from the work on T095)*
 
-  The issue reports that the overlay of the tracked progress on a Gantt bar is not correct when the bar crosses non-working days.
+  Since a881b255 (issue 135), the close of the desktop saves the place, the size and the maximized state of the main window in the settings file. At the next start, `MainWindowPlacementRule` uses the saved place only when enough of the title strip is in the working area of one screen. Else, the window system gives the place. In both cases, the rule limits the size to the working area (the remarks of the rule give the numbers).
 
-  `TrackerAnnotation` in `GanttChartManagerViewModel` puts the right edge of the overlay at `start + ((end - start) * tracker.PercentageComplete / 100)`. Thus, the overlay is a share of the width of the bar. With dates on, the two ends of a bar are calendar dates (`ChartHelper.CalculateChartStartTimeXValue` and `CalculateChartFinishTimeXValue`). Thus, a bar includes its non-working days, and the overlay can end in a weekend. With dates off, the axis counts working days, and the overlay is correct. Nobody ran the case in the application.
+  The checks of 2026-12-04 in the built application were on Windows, with one screen of 1920 × 1080 pixels at a scaling of 100 %. A program moved the window with messages of Windows, and not with the mouse. These were the checks:
+  - A first start with no saved value, and a start after a close.
+  - A move and a change of size, then a close and a start.
+  - A close of a maximized window, and a close of a minimized window.
+  - Values by hand in the settings file. These were a place off the screen, the edges of the title strip, a size larger than the screen, and numbers that are not usable.
+  - A close of a plan with changes: Cancel at the question saves nothing, and OK saves.
 
-  Put the edge at the date that the completed working days reach from the start of the activity. Decide what a part of a working day shows: a round to whole days, or an edge inside the day. Add a test with a bar that crosses a weekend. The work is small to medium.
+  Nobody examined these cases:
+  - Two screens, and a screen that is gone at the start. Only the tests of the rule (`MainWindowPlacementRuleTests`) cover them.
+  - A scaling other than 100 %. Nobody saw which scaling Avalonia uses for the window size before the window shows, when its screen and the primary screen have different scalings.
+  - A maximized window that the user moved to another screen. By the code, the close saves the normal place of its last normal state. The next start then maximizes it on the screen of that place.
+  - A window that Windows snapped to a half of the screen. Such a window is in the normal state, and thus, by the code, the close saves its snapped place and size.
+  - A drag of the title bar with the mouse.
+  - macOS.
+  - A Linux desktop with X11. On Windows, the notifications of a move and of a change of size at a maximize or a minimize come before the state changes. Thus, the window posts a check to the dispatcher at each notification (`MainWindowPlacementTracker`). Nobody saw this check on X11, where the order of the notifications can be different.
+  - Wayland. There, a program cannot set the place of its window. The size and the maximized state must still apply.
 
-  On 2026-12-02, the maintainer put this into the scope of 0.11.0-rc.1. Nobody started it.
+  Do the checks above in each case, and correct what fails. The remarks of `MainWindowPlacementRule` give the same limits, and `App.axaml.cs` points there. Change these remarks with the work.
 
-- [ ] <a id="t095"></a>**T095. Keep the place, the size and the state of the main window** *(2026-12-02, from [issue 135](https://github.com/countincognito/Zametek.ProjectPlan/issues/135) of the repository)*
+- [ ] <a id="t100"></a>**T100. Examine a tracker percentage outside 0 to 100 that comes from a file** *(2026-12-04, from the work on T096)*
 
-  The issue asks that the application opens on the same screen, at the same place and with the same size as at its last close. This includes the maximized state of the window.
+  The grid of the trackers takes only 0 to 100 (`NumericIntUpDown` with `Minimum` 0 and `Maximum` 100 in `DataGridProgressTrackingColumn`). The other inputs have no such limit:
+  - The import of a workbook reads each cell of a tracker as a whole number, and it keeps each value above 0 (`XlsxScenarioFileImporter`, `row.IntAt(columnIndex) ?? 0` and `if (percentageComplete > 0)`). It does not look at a maximum.
+  - `ActivityTrackerModel.PercentageComplete` is an `int` with no check. The schema of the project file (`docs/zpp.schema.json`) gives `"type": "integer"` with no minimum and no maximum, and `PlanCheck` does not read the trackers. The server loads a project file in the same way.
 
-  Nothing keeps these values today. `AppSettingsModel` has no such value, and `MainWindow.axaml` sets none. The checks of f08311c0 in the built application saw a different place of the main window at each start.
+  The schedule uses the value as it is. `ResourceSchedulingService` keeps the highest percentage of each activity up to each day, from 0 (`runningWorkingProgress = tracker.PercentageComplete`). Then it adds `activity.Duration * (percentageCompleted / 100.0)` to the tracked progress of that day, and the same amount to each resource of the activity. Thus, by the code, a value above 100 gives more progress than the activity has, and a negative value has no effect there. Since ad09a841, `ChartHelper.CalculateChartTrackedProgressXValue` keeps the value between 0 and 100 for the mark of the tracked progress on a Gantt bar. Nobody examined the effect on the figures and the charts, for a value above 100 or for a negative value.
 
-  Keep the values at the close, and use them at the start. Use the default place when the saved place is not on a screen. A change of the monitors can cause this. Keep the size of the normal window also when the window closes maximized. The change touches the start of the application (`App.axaml.cs`) and the settings file.
+  Decide whether the application refuses such a value at the import and at the load, or limits it where the code reads it. Use one rule for the workbook, the project file and the API.
 
-  Under Wayland on Linux, a program cannot set the place of its window. Nobody can do a check on macOS or on a Linux desktop here. The work is medium.
+- [ ] <a id="t099"></a>**T099. Let the user set the time between two recovery copies** *(2026-12-04, from the decision of the maintainer on the question that T064 left)*
 
-  On 2026-12-02, the maintainer put this into the scope of 0.11.0-rc.1. Do it as the last change of the source code before the freeze of 0.11.0-rc.1. Nobody started it.
+  The desktop writes a recovery copy of a plan with changes every 5 minutes, and no setting changes this time. T064 asked if a user must have a setting for the 5 minutes. T064 left the list in 1923f924, when the wiki got the page about the recovery copies, and the question had no answer. On 2026-12-04, the maintainer asked for this entry. The work does not start now.
+
+  `ProjectRecovery.Interval` in `src/Zametek.ViewModel.ProjectPlan/Recovery/ProjectRecovery.cs` is `TimeSpan.FromMinutes(5)`. It is static and read-only. `Start` makes the timer with this time, and nothing changes the timer after that. The item "Keep a Recovery Copy" of the menu "Settings" (`KeepRecoveryCopy` of the setting service) switches the copies of the timer on and off.
+
+  Two copies ignore the setting. The first is the copy at an end after an error. The second is the copy of a plan that the user opened from the copy of an earlier run.
+
+  Decide these points in the work:
+  - A short list of times, for example 1, 5 and 15 minutes, or a free number.
+  - The place of the value. The stored version of the application settings is v0_6_1 (`AppSettingsModel`). `KeepRecoveryCopy` and `CompilationTimeoutMilliseconds` came into that version as new members with a default value. Thus, a new member does not need a new stored version.
+  - A timer that runs must take a new time when the user changes it (`ITimer.Change`).
+  - The wiki page Recovery-copies.md gives the 5 minutes in three places. Change the page with the work.
+
+  Nobody examined the cost of a copy each minute for a large plan. A copy writes the full project file. Nobody asked for the setting.
 
 - [ ] <a id="t094"></a>**T094. Examine the other behaviors of a grid that Dock keeps, and keep the sort of a grid** *(2026-12-02, from the fix of the scroll position of a grid)*
 
@@ -36,7 +63,7 @@ The next free number is T099.
 
   1. **The other behaviors of a grid.** Each change of tab also detaches and attaches `DataGridPersistLayoutBehavior`, `DataGridCommitEditBehavior` and `FadeInBehavior`. A read of the three files found no step that occurs only at the first attach and that a later attach needs. `FadeInBehavior` hides the grid at each attach and shows it at each `Loaded`. The two other behaviors add an action to a list of a singleton at each attach, and remove it at each detach. Thus, a grid that is not on show has no action in these lists:
      - `ResetDataGridModels` resets only the grids on show, and it removes the kept layout of each grid. Its only caller, `MainViewModel.ResetLayout`, also makes a new layout. A headless measurement showed a new view of the activities tab after a reset. Nobody checked if a hidden tab also gets a new view. If it does not, its grid keeps its old columns after a reset.
-     - A change of scenario commits an open cell edit only in the grids on show (`ICommitEditHandler.CommitActions`). Nobody examined if a grid keeps an open edit when it leaves the visual tree.
+     - A change of scenario commits an open cell edit only in the grids on show (`ICommitEditHandler.CommitActions`). A check in the built application on 2026-12-04, with the sample plan of two scenarios, found no open edit in a hidden grid. A change of tab commits an open text edit at once: the title gets its star, and the Gantt chart shows the new name. After a change of scenario, each scenario has its own values. One limit stays: for a number cell, the check saw only the commit of a value that did not change, because the typed characters did not go into the number editor.
   2. **The sort of a grid.** After a change of tab, the sort of a grid is gone, and the grid shows the rows in the order of `ItemsSource`. This also occurred with Dock 12.1.0. The scroll behavior then shows the item that was at the top, but in the order with no sort.
 
 - [ ] <a id="t093"></a>**T093. Give a range of probability to the forecast of the earned value** *(2026-12-02, from [issue 131](https://github.com/countincognito/Zametek.ProjectPlan/issues/131) of the repository)*
@@ -107,26 +134,6 @@ The next free number is T099.
 
   *(2026-12-03)* The maintainer decided to do this in steps. Step 1 is one selection that all the views share. Step 2 is the colors of the predecessors and the successors. The mark of the activity under the pointer waits until the two steps are in use. Discuss the user experience with the maintainer before the work.
 
-- [ ] <a id="t086"></a>**T086. Say on a chart that it does not show hidden parts** *(2026-11-25, from the review of the branch)*
-
-  Since 0.11.0-beta.3, a plan can hide an activity, a resource or a work stream from the Gantt chart and the resource chart (`IsHiddenFromCharts`). A chart that does not show a part does not say so. Thus, the resource chart can then give a smaller headcount than the metrics, and an exported or copied image does not tell its reader. The user decided to add a note "filtered" after 0.11.0-beta.3.
-
-  Show the note on the chart and in its image when the chart does not show a part. Show no note when the chart shows all the parts, or when "Show Hidden" is on.
-
-- [ ] <a id="t085"></a>**T085. Give a tick to the top of the resource axis** *(2026-11-28, from the release checks of 0.11.0-beta.3 in the built application)*
-
-  The resource chart stacks one series for each resource, and each series adds 0 or 1 on each day. Thus, the top of the resource axis is the highest headcount, and that can be the count of the series. But the ticks go from 0 to the count of the series minus 1 (`Enumerable.Range(0, labels.Count)` in `ResourceChartManagerViewModel`). Thus, a chart with one series has only the tick 0. On a day when all the resources work, the top of the axis has no tick. A chart with no series has an axis from 0 to 1 and only the tick 0 too.
-
-  The ticks are so since 6021bf99 (2025-08-17), which gave the axis ticks at whole numbers. Give the ticks from 0 to the count of the series. Then a chart with no series gets the ticks 0 and 1. Add a test for the ticks.
-
-- [ ] <a id="t084"></a>**T084. Stop the pan of the Gantt chart when the window loses the pointer capture** *(2026-11-28, from the release checks of 0.11.0-beta.3 in the built application)*
-
-  A left drag with no Shift pans the Gantt chart, with the pan of ScottPlot and not a drag of the application. The check took the capture away during such a pan. Then a move with no button down continued to pan the chart, until the next release. Only the view changes, and the plan does not change. The drag with Shift, which changes a duration, is correct: `Gantt_PointerCaptureLost` puts the bar back.
-
-  The check sent window messages (`WM_LBUTTONDOWN` and `WM_MOUSEMOVE`) to the Release x64 build of 34ef6823, and `WM_CANCELMODE` took the capture away. Nobody did this with a real mouse and a real Alt+Tab. Nobody checked an older version or the other charts of ScottPlot.
-
-  Find the cause in ScottPlot 5.1.59. Then stop the pan when the chart loses the capture, or report the cause to ScottPlot.
-
 - [ ] <a id="t083"></a>**T083. Read a project file one time** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
   `ProjectFileOpen` reads the stream into a string, and it parses the string into a `JObject`. Then it writes the tree to a second string, with indents, and it reads that string into the model of its version. Each step of the upgrade makes one more model. `PlanCheck` runs after all of this. `SettingServiceBase` reads the settings in the same way.
@@ -156,17 +163,12 @@ The next free number is T099.
 
   Keep the text of the rule as the model. Show a rule that the dialog cannot make as text that the user cannot change there.
 
-- [ ] <a id="t080"></a>**T080. Stop the work of the calendar in each program, and check the outputs of a stopped job** *(2026-11-25, from the review of the branch)*
+- [ ] <a id="t080"></a>**T080. Stop the work of the calendar in each program** *(2026-11-25, from the review of the branch)*
 
-  Since 0.11.0-beta.3, a job gives its token to its calendar (`DateTimeCalculator.WorkCancellation`). Thus, the time limit of a job on the server and a cancel of `zpp` (Ctrl+C) stop the work of the calendar in the load. With the custom calendar, 1,000 holidays `FREQ=DAILY` with no end held a run of `zpp` for more than 180 s. Three things remain:
+  Since 0.11.0-beta.3, a job gives its token to its calendar (`DateTimeCalculator.WorkCancellation`). Thus, the time limit of a job on the server and a cancel of `zpp` (Ctrl+C) stop the work of the calendar in the load. With the custom calendar, 1,000 holidays `FREQ=DAILY` with no end held a run of `zpp` for more than 180 s. A stopped calendar gives wrong dates. Since 2026-12-04, a job does not store an output if a cancel comes while it makes that output (`JobRunner` checks the token after each output that it makes). Two things remain, in the programs that do not stop the calendar:
 
   1. **`zpp` with no server.** Only Ctrl+C stops the load (exit code 130), because `--compile-timeout` stops only the compile. Thus, nothing ends a run with such a plan. This needs a design, for example a time limit of the load that cancels the token of the calendar.
   2. **The desktop application.** The desktop does not set `WorkCancellation`. `HolidayRuleCheck.FindProblem` lets such a file pass, because it has no more than 1,000 holidays (`MaximumHolidayCount`) and `IsAllowed` accepts each rule. Thus, the load of such a file probably holds the desktop for minutes. Nobody ran this in the desktop. This needs a design too.
-  3. **The outputs of a stopped job.** A stopped calendar does not throw. It counts each day that remains as a working day, and it reads no more rules. `JobRunner` checks the token between the steps and after the last step, but not in a step. Thus, a cancel while a step makes an output can give that output wrong dates.
-
-     `zpp` writes each output to its file when the job makes it (`FileJobSink`). The file then stays on the disk after the next check ends the job with exit code 130. The server keeps the outputs in memory, and its answer 503 has none of them. Before 0.11.0-beta.3, such a file had the correct dates, because the calendar did not stop.
-
-     This is from a read of the code, and nobody ran it. Cancel a job while it writes an export, and see if a file with wrong dates stays on the disk. If one stays, delete it, or write each output only after a check of the token.
 
 - [ ] <a id="t079"></a>**T079. Do two smaller things for the desktop application** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
@@ -179,12 +181,12 @@ The next free number is T099.
 
   1. **The server is full.** Ten sites wait 250 ms after a request starts, and then they expect 503 (`s_Settle` in `JobServerTests`, `JobClientTests` and `OpenApiContractTests`, and a delay in `ProjectEndpointsJobStatusTests`). `RunningServer.ApiRequests` already counts the requests that are past the limiter. Wait for that number.
   2. **A command.** Nine sites poll for the result of a command, for as long as 60 s. Two tests wait 200 ms or 300 ms and then say that nothing happened (`ScenarioChartManagerViewModelTests`, `SimulationChartManagerViewModelTests`). Each command is a `ReactiveCommand`, and `ProjectScenarioManagerLoadFailureTests` already awaits one. Await the command.
-  3. **A thread that must wait.** Four assertions wait 250 ms or 300 ms and then say that a different thread is not complete (`CoreViewModelOffLockTests`, `TrackerRevisionTests`, `ProjectRecoveryTests`, `PlanGraphTests`). They also pass when that thread did not start. First wait for a signal that the thread started.
+  3. **A thread that must wait.** Three assertions wait 250 ms or 300 ms and then say that a different thread is not complete (`CoreViewModelOffLockTests`, `TrackerRevisionTests`, `PlanGraphTests`). They also pass when that thread did not start. First wait for a signal that the thread started.
   4. **The clock.** `JobClientLimitsTests` waits 30 s in each run. `ProgramCancellationTests` cancels after 3 s, and it does not make sure that the simulation started. Give `JobClient` its times as parameters, and cancel when the job reports progress.
   5. **The UI tests.** `ApplicationDriver.SettleAsync` waits until `IsBusy` is false for 150 ms. `IsBusy` is a signal for the UI only ([ARCHITECTURE](ARCHITECTURE.md#8-isbusy-versus-isbulkupdating)). Use the settled signal of section 9.
   6. **A free port.** `JobServerStartTests.FreePort` finds a free port and closes it, and the server binds the port later. A different process can take the port between the two. Let the server bind port 0, and read the port from its log.
 
-  The review read the sites of groups 1 to 6. Nobody saw one of them fail.
+  The review read the sites of groups 1 to 6. On 2026-12-04, one of them failed in a run of the pre-commit hook: the check of `ProjectRecoveryTests` in group 3. Its delay needed a free thread of the pool, and with no free thread, the end stopped at its own limit of 5 s first. That test now watches the end on a thread of its own with a blocking wait on an event, and it left group 3. To get such a failure each time, give the test host a fixed pool with a runsettings file: `DOTNET_ThreadPool_ForceMinWorkerThreads` and `DOTNET_ThreadPool_ForceMaxWorkerThreads` in `RunConfiguration/EnvironmentVariables`. For that test, 4 threads gave the failure.
 
 - [ ] <a id="t077"></a>**T077. Read the answer of the server after a send that fails, in `zpp --server`** *(2026-11-28, from the release checks of 0.11.0-beta.3 in WSL)*
 
@@ -209,7 +211,7 @@ The next free number is T099.
 
   Since 0.11.0-beta.3, `release.yml` gives `contents: write` only to the job `create-release`. A first job checks the name of the tag against SemVer, and each script gets the name through the environment. The release is a draft until each file is there, and `SHA256SUMS.txt` has the SHA-256 checksum of each file. The tag v0.11.0-beta.3 was the first run of these changes, on 2026-11-29. Each of the 9 jobs passed, and the release has the 14 archives and `SHA256SUMS.txt`. Each line of `SHA256SUMS.txt` is equal to the digest that GitHub gives for its file. Three things remain:
 
-  1. **No test.** The workflow runs no test, and it does not make sure that CI passed for the commit of the tag. A tag on any commit makes a release.
+  1. **The check of CI.** The workflow runs no test itself. Its job `check-ci` asks the API for the runs of `ci.yml` for the commit of the tag, and the build jobs start only when one of these runs passed. A run of a push to `develop` or `master` counts, and so does a run of a pull request that has this commit as its head. When no run passed, the job fails and lists the runs of the commit, and after CI passes, you run the release jobs again. Nobody saw this job run on GitHub: the tag of 0.11.0-rc.1 is its first run. The job decides in `python3` with only its standard library. Its script, taken from `release.yml` by a YAML parser, gave the expected result in WSL for ten answers of a stand-in for `gh`, errors included.
   2. **Provenance and signatures.** A release has no attestation of the build. The programs for Windows and the MSI have no signature. The programs for macOS have only the signature that the SDK makes. An attestation needs a new pinned action and the permissions `id-token` and `attestations`. A signature costs money, and the maintainer decides.
   3. **A run that fails.** A run that fails after it makes the draft leaves the draft in the list of the releases. A second run for the same tag then probably makes a second draft. Delete the first draft before a second run. The only run after these changes passed. Thus, nobody saw a run that fails after it makes the draft, and nobody tested a second run for the same tag.
 
@@ -234,22 +236,6 @@ The next free number is T099.
   1. **The MSIX manifests.** Both manifests name the device family `Windows.Universal`, which is not correct for a desktop application with full trust. `MaxVersionTested` is 10.0.14393.0, and the packaging projects give 10.0.19041.0 as the minimum. The `.wapproj` files also keep configurations for 32-bit ARM, which .NET 10 does not have, and package references in a comment.
   2. **`build-msix.ps1`.** With `-Sign`, the script does not make sure that the bundle has a signature.
   3. **The dependencies of Spectral.** The step for Spectral in `ci.yml` pins the tool, but `npx` gets the newest dependencies of the tool at each run.
-
-- [ ] <a id="t070"></a>**T070. Refuse a workbook that has a formula with no kept result** *(2026-11-20, from the review of 0.11.0-beta.2)*
-
-  `XlsxWorkbookReader.Convert` reads `cell.Value`. For a formula that has no kept result in the file, ClosedXML 0.105.1 then calculates the formula. It also calculates each other formula of the workbook that has no kept result, on each sheet. One formula in a cell under a title starts this work. The other formulas can be in a sheet that the import does not read.
-
-  The three bounds of the reader (the size of the parts, the rows and the cells) do not see this work. All of it is in one read of a cell. Thus, the stop between two rows and the time limit of a job do not end it. The import of the desktop application reads a workbook in the same way.
-
-  A run with the Release build of `zpp` measured this. The workbook was `docs/assets/sample.xlsx` with a formula in `General!A2`, and with a new sheet of formulas `SUM(C1:CV20000*1)`. The file had 94 KB. The import took 1.4 s with no formula in the new sheet, 3.6 s with 20 formulas and 7.0 s with 60. That is about 0.1 s for each formula. With no formula in `General!A2`, the 20 formulas added no time.
-
-  Each of these imports ended with one problem, because the formula in `General!A2` gives a number and not a date. Nobody ran a formula over a full sheet, which has about 50 times the cells, or a workbook with thousands of formulas.
-
-  Read only the kept result (`CachedValue`), and report a formula that has none as a problem of its cell. `XlsxScenarioImportContractTests` says today that the import calculates such a formula. Thus, this changes the contract of the import, and the maintainer decides. A second choice is to refuse a workbook that has a formula with no kept result.
-
-  *(2026-12-02)* The maintainer decided on the second choice: the import refuses a workbook that has a formula with no kept result. This is for 0.11.0-rc.1. Nobody started it.
-
-  *(2026-12-03)* The maintainer confirmed how the import refuses such a workbook. The import never calculates a formula, and it reads a formula with a kept result as its value, as today. The first formula with no kept result that the import reads stops the import with one problem. The problem names the cell and gives the cure: open the workbook in Excel and save it, or replace the formulas with values. The import then imports nothing. It does not examine the sheets and the cells that it does not read, and it does not scan all of the sheets.
 
 - [ ] <a id="t069"></a>**T069. Do not let a slow download hold a place of a job** *(2026-11-20, from the review of 0.11.0-beta.2)*
 
@@ -352,7 +338,7 @@ The next free number is T099.
 
 - [ ] <a id="t054"></a>**T054. Make a compiler warning stop the build** *(2026-11-14, from the review of `src`)*
 
-  The hook and CI do `dotnet format style` and `dotnet format analyzers` with `--verify-no-changes`, and then a plain `dotnet build`. No project sets `TreatWarningsAsErrors`, `AnalysisLevel` or `EnforceCodeStyleInBuild`, and `Directory.Build.props` does not set them either. Thus, a warning of the compiler, for example a nullable warning, does not stop a commit. On 2026-11-03, f52cd6cb added a CS8600 to a test, and 2d37e6fa removed it.
+  The hook and CI do `dotnet format whitespace`, `dotnet format style` and `dotnet format analyzers` with `--verify-no-changes`, and then a plain `dotnet build`. No project sets `TreatWarningsAsErrors`, `AnalysisLevel` or `EnforceCodeStyleInBuild`, and `Directory.Build.props` does not set them either. Thus, a warning of the compiler, for example a nullable warning, does not stop a commit. On 2026-11-03, f52cd6cb added a CS8600 to a test, and 2d37e6fa removed it.
 
   The comment in `ci.yml` says that `/WarnAsError` is off because of NU1903 for `System.Security.Cryptography.Xml` 8.0.2. On 2026-11-14, `dotnet list package --vulnerable --include-transitive` found no vulnerable package in a project, and the restore now takes version 10.0.11 of that package. Thus, the reason is probably gone.
 

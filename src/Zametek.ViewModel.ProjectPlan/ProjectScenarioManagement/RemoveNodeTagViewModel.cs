@@ -1,4 +1,4 @@
-﻿using DynamicData;
+using DynamicData;
 using ReactiveUI;
 using System.Collections.ObjectModel;
 using Zametek.Common.ProjectPlan;

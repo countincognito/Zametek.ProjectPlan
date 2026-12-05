@@ -13,7 +13,8 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
     /// A cell that a test puts into a workbook. The kinds are the ones that a workbook that a person made in Excel can hold,
     /// and that the importer meets: text (as a shared string, as Excel writes it, or in the cell), numbers, truth values,
     /// dates (a number with the format of a date), formulas with the result that Excel kept, errors, and cells that only
-    /// have a look.
+    /// have a look. A cell that none of these can make (a formula that is shared by cells, for example) is the XML of the
+    /// cell as the test writes it.
     /// </summary>
     internal sealed record XlsxCellSpec(
         XlsxCellKind Kind,
@@ -23,7 +24,9 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         string? Formula = null,
         bool Inline = false,
         bool Bold = false,
-        bool Time = false)
+        bool Time = false,
+        string? RawContent = null,
+        string RawAttributes = "")
     {
         public static XlsxCellSpec TextOf(string text) => new(XlsxCellKind.Text, Text: text);
 
@@ -49,8 +52,15 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         // A formula, and the text that the file keeps as its result.
         public static XlsxCellSpec FormulaText(string formula, string result) => new(XlsxCellKind.Text, Text: result, Formula: formula);
 
+        // A formula, and the error of Excel that the file keeps as its result.
+        public static XlsxCellSpec FormulaError(string formula, string error) => new(XlsxCellKind.Error, Text: error, Formula: formula);
+
         // A formula with no result kept, as a program that is not Excel may write one.
         public static XlsxCellSpec FormulaOnly(string formula) => new(XlsxCellKind.Blank, Formula: formula);
+
+        // The cell as the test writes it: the attributes of the element c after its reference (each with a space before it),
+        // and what is in the element.
+        public static XlsxCellSpec Raw(string content, string attributes = "") => new(XlsxCellKind.Blank, RawContent: content, RawAttributes: attributes);
 
         // A cell that has a look and no value, as Excel keeps one that a person formatted and left empty.
         public static XlsxCellSpec StyledBlank() => new(XlsxCellKind.Blank, Bold: true);
@@ -139,6 +149,8 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
 
         private readonly List<XlsxSheetSpec> m_Sheets = [];
         private bool m_Uses1904DateSystem;
+        private string m_CalculationProperties = string.Empty;
+        private string? m_CalculationChainCell;
 
         /// <summary>
         /// Counts the dates of the workbook from 1904, as the workbooks of old Excel for the Mac do.
@@ -146,6 +158,25 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public XlsxPackageBuilder Use1904DateSystem()
         {
             m_Uses1904DateSystem = true;
+            return this;
+        }
+
+        /// <summary>
+        /// Gives the workbook the element calcPr with these attributes (for example fullCalcOnLoad="1"), as Excel writes it.
+        /// </summary>
+        public XlsxPackageBuilder CalculationProperties(string attributes)
+        {
+            m_CalculationProperties = $@"<calcPr {attributes}/>";
+            return this;
+        }
+
+        /// <summary>
+        /// Gives the workbook a part calcChain.xml, the order in which Excel calculated the formulas, with one cell of the
+        /// first sheet.
+        /// </summary>
+        public XlsxPackageBuilder CalculationChain(string cell)
+        {
+            m_CalculationChainCell = cell;
             return this;
         }
 
@@ -222,12 +253,20 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
 
                 relationships.Append(CultureInfo.InvariantCulture, $@"<Relationship Id=""rId{m_Sheets.Count + 1}"" Type=""http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles"" Target=""styles.xml""/>");
                 relationships.Append(CultureInfo.InvariantCulture, $@"<Relationship Id=""rId{m_Sheets.Count + 2}"" Type=""http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings"" Target=""sharedStrings.xml""/>");
+
+                if (m_CalculationChainCell is not null)
+                {
+                    contentTypes.Append(@"<Override PartName=""/xl/calcChain.xml"" ContentType=""application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml""/>");
+                    relationships.Append(CultureInfo.InvariantCulture, $@"<Relationship Id=""rId{m_Sheets.Count + 3}"" Type=""http://schemas.openxmlformats.org/officeDocument/2006/relationships/calcChain"" Target=""calcChain.xml""/>");
+                    Add(@"xl/calcChain.xml", $@"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?><calcChain xmlns=""http://schemas.openxmlformats.org/spreadsheetml/2006/main""><c r=""{m_CalculationChainCell}"" i=""1""/></calcChain>");
+                }
+
                 relationships.Append(@"</Relationships>");
                 contentTypes.Append(@"</Types>");
 
                 Add(@"[Content_Types].xml", contentTypes.ToString());
                 Add(@"_rels/.rels", @"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?><Relationships xmlns=""http://schemas.openxmlformats.org/package/2006/relationships""><Relationship Id=""rId1"" Type=""http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"" Target=""xl/workbook.xml""/></Relationships>");
-                Add(@"xl/workbook.xml", $@"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?><workbook xmlns=""http://schemas.openxmlformats.org/spreadsheetml/2006/main"" xmlns:r=""http://schemas.openxmlformats.org/officeDocument/2006/relationships"">{(m_Uses1904DateSystem ? @"<workbookPr date1904=""1""/>" : string.Empty)}<sheets>{workbookSheets}</sheets></workbook>");
+                Add(@"xl/workbook.xml", $@"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?><workbook xmlns=""http://schemas.openxmlformats.org/spreadsheetml/2006/main"" xmlns:r=""http://schemas.openxmlformats.org/officeDocument/2006/relationships"">{(m_Uses1904DateSystem ? @"<workbookPr date1904=""1""/>" : string.Empty)}<sheets>{workbookSheets}</sheets>{m_CalculationProperties}</workbook>");
                 Add(@"xl/_rels/workbook.xml.rels", relationships.ToString());
                 Add(
                     @"xl/styles.xml",
@@ -245,6 +284,11 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             string number = cell.Number.ToString(@"R", CultureInfo.InvariantCulture);
             string formula = cell.Formula is null ? string.Empty : $@"<f>{SecurityElement.Escape(cell.Formula)}</f>";
 
+            if (cell.RawContent is not null)
+            {
+                return $@"<c r=""{reference}""{cell.RawAttributes}>{cell.RawContent}</c>";
+            }
+
             return cell.Kind switch
             {
                 XlsxCellKind.Text when cell.Formula is not null =>
@@ -260,7 +304,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
                 XlsxCellKind.Boolean =>
                     $@"<c r=""{reference}"" t=""b""><v>{(cell.Boolean ? 1 : 0)}</v></c>",
                 XlsxCellKind.Error =>
-                    $@"<c r=""{reference}"" t=""e""><v>{SecurityElement.Escape(cell.Text)}</v></c>",
+                    $@"<c r=""{reference}"" t=""e"">{formula}<v>{SecurityElement.Escape(cell.Text)}</v></c>",
                 XlsxCellKind.Blank when cell.Formula is not null =>
                     $@"<c r=""{reference}"">{formula}</c>",
                 XlsxCellKind.Blank =>

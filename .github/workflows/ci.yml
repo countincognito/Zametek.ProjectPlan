@@ -97,12 +97,15 @@ jobs:
         env:
           WASM_WORKLOAD: 0
 
+      - name: Check whitespace
+        # The 'whitespace' subcommand of 'dotnet format' applies charset (UTF-8 with no byte order mark), end_of_line,
+        # insert_final_newline and the formatting rules of .editorconfig to the C# files. It does not examine generated
+        # source code. Since 0492bba7, the C# files obey these rules.
+        run: dotnet format whitespace --verify-no-changes --verbosity diagnostic Zametek.ProjectPlan.slnf
+
       - name: Check code style
-        # This step runs the 'style' subcommand of 'dotnet format', and the next step runs 'analyzers'. The full command
-        # also runs 'whitespace', which applies charset, end_of_line, insert_final_newline and the formatting rules of
-        # .editorconfig. Since c96708fd, .editorconfig and the files use LF, and 'whitespace' finds no line ending to
-        # change. On 2026-12-03, it found three other problems. 308 files have a byte order mark (charset = utf-8), 18
-        # files have no final newline, and 9 files have whitespace to change. Thus, the full command still fails.
+        # This step runs the 'style' subcommand of 'dotnet format'. The step before it runs 'whitespace', and the next
+        # step runs 'analyzers'. Together, the three steps do the full command, and each step names its kind of failure.
         run: dotnet format style --verify-no-changes --verbosity diagnostic Zametek.ProjectPlan.slnf
 
       - name: Check analyzer rules

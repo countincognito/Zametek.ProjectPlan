@@ -1064,10 +1064,10 @@ namespace Zametek.Engine.ProjectPlan.Tests
         {
             await using ServiceProvider services = BuildServices();
             using var cancellation = new CancellationTokenSource();
-            var sink = new MemoryJobSink { OnWrite = _ => cancellation.Cancel() };
+            var sink = new MemoryJobSink { OnRendered = _ => cancellation.Cancel() };
 
-            // The run goes before the project is written, and its outputs come after it. A cancel that comes with the project
-            // stops the job before the first of them.
+            // The run goes before the project is written, and its outputs come after it. A cancel that comes after the render
+            // of the project stops the job before the first of them.
             await Should.ThrowAsync<OperationCanceledException>(
                 () => RunAsync(
                     services.GetRequiredService<JobRunner>(),

@@ -2376,7 +2376,7 @@ namespace Zametek.ViewModel.ProjectPlan
                     ClearProject();
 
                     m_SettingService.SetProjectId(projectModel.Id);
-                    
+
                     DisplaySettingsViewModel.SetValues(projectModel.DisplaySettings);
 
                     // Root node.

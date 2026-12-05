@@ -1,4 +1,4 @@
-﻿using Avalonia.Markup.Xaml;
+using Avalonia.Markup.Xaml;
 using System;
 
 // https://github.com/brianlagunas/BindingEnumsInWpf

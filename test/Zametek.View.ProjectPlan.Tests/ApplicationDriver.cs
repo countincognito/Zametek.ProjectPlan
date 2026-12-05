@@ -179,6 +179,18 @@ namespace Zametek.View.ProjectPlan.Tests
                 ?? throw new InvalidOperationException($@"The grid {gridName} is not on show.");
 
         /// <summary>
+        /// The window, for a test that sends the pointer to a control that is on show.
+        /// </summary>
+        public Window Window => m_Window;
+
+        /// <summary>
+        /// The view of the Gantt chart. Only the view of a tab that is on show is in the visual tree.
+        /// </summary>
+        public GanttChartManagerView GanttViewOnShow() =>
+            m_Window.GetVisualDescendants().OfType<GanttChartManagerView>().FirstOrDefault()
+                ?? throw new InvalidOperationException(@"The Gantt chart is not on show.");
+
+        /// <summary>
         /// Turns the mouse wheel over the middle of the grid. A positive number of notches scrolls down.
         /// </summary>
         public async Task WheelAsync(string gridName, int notches)

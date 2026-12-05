@@ -1,4 +1,4 @@
-﻿using Avalonia.Data.Converters;
+using Avalonia.Data.Converters;
 using Zametek.Common.ProjectPlan;
 
 namespace Zametek.View.ProjectPlan
