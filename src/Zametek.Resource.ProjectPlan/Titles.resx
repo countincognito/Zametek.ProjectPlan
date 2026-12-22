@@ -213,6 +213,9 @@
   <data name="Title_ClearRecentlyOpened" xml:space="preserve">
     <value>Clear Recently Opened</value>
   </data>
+  <data name="Title_ClearSimulationResult" xml:space="preserve">
+    <value>Clear Simulation Result</value>
+  </data>
   <data name="Title_Scenario" xml:space="preserve">
     <value>Scenario</value>
   </data>

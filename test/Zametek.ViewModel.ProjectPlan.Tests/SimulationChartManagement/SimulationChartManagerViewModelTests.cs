@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using ReactiveUI;
 using Shouldly;
 using System;
 using System.Collections.Generic;
@@ -13,6 +14,7 @@ using Zametek.Common.ProjectPlan;
 using Zametek.Contract.ProjectPlan;
 using Zametek.Maths.Graphs;
 using static Zametek.ViewModel.ProjectPlan.Tests.SequencerScopes;
+using RxVoid = ReactiveUI.Primitives.RxVoid;
 
 namespace Zametek.ViewModel.ProjectPlan.Tests
 {
@@ -120,7 +122,8 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             }
         }
 
-        // A dialog service that remembers the errors it was asked to show, and answers a save dialog with a file.
+        // A dialog service that remembers the errors it was asked to show, and answers a save dialog with a file, and a
+        // question with yes or no. A question stays open while a test has a gate for it.
         internal sealed class RecordingDialogService
             : IDialogService
         {
@@ -129,6 +132,12 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             public List<string> Infos { get; } = [];
 
             public string? SaveFilename { get; set; }
+
+            public List<(string Title, string Message)> Questions { get; } = [];
+
+            public bool Confirms { get; set; }
+
+            public TaskCompletionSource<bool>? ConfirmationGate { get; set; }
 
             public object Parent { set { } }
 
@@ -154,7 +163,11 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
 
             public Task<bool> ShowContextAsync(string title, string header, string message, object context, double height, double width) => Task.FromResult(false);
 
-            public Task<bool> ShowConfirmationAsync(string title, string header, string message) => Task.FromResult(false);
+            public Task<bool> ShowConfirmationAsync(string title, string header, string message)
+            {
+                Questions.Add((title, message));
+                return ConfirmationGate?.Task ?? Task.FromResult(Confirms);
+            }
 
             public Task<int> ShowChoiceAsync(string title, string header, string message, IReadOnlyList<string> choices) => Task.FromResult(-1);
 
@@ -1863,6 +1876,209 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             panel.Paths.ShouldNotBeEmpty();
             panel.Activities.ShouldNotBeEmpty();
             panel.SimulationChartPlotModel.GetPlottables().ShouldNotBeEmpty();
+        }
+
+        #endregion
+
+        #region The removal of the result
+
+        // Executes the command as the button does, and waits for its end. The pumps give the results of the command.
+        private static async Task ClearAsync(Harness harness, MainThreadSequencerScope main, TaskpoolSequencerScope pool)
+        {
+            harness.Panel.ClearSimulationResultCommand.CanExecute(null).ShouldBeTrue(@"the button is on");
+            harness.Panel.ClearSimulationResultCommand.Execute(null);
+            await UntilItEndsAsync(harness, main, pool);
+        }
+
+        // The command cannot run while it runs. After it ends, it can run only if there is a result.
+        private static async Task UntilItEndsAsync(Harness harness, MainThreadSequencerScope main, TaskpoolSequencerScope pool)
+        {
+            bool isExecuting = true;
+            using IDisposable sub = ((ReactiveCommand<RxVoid, RxVoid>)harness.Panel.ClearSimulationResultCommand).IsExecuting.Subscribe(x => isExecuting = x);
+            DateTime deadline = DateTime.UtcNow.AddSeconds(60);
+
+            do
+            {
+                await Task.Delay(5);
+                Drain(main, pool);
+                DateTime.UtcNow.ShouldBeLessThan(deadline, @"the command did not end");
+            }
+            while (isExecuting);
+        }
+
+        [Fact]
+        public async Task ClearSimulationResultCommand_Given_ARun_Then_CanRunOnlyWithAResultAndWithNoRunInProgress()
+        {
+            using Harness harness = await Harness.MakeAsync();
+            SimulationChartManagerViewModel panel = harness.Panel;
+            panel.ClearSimulationResultCommand.CanExecute(null).ShouldBeFalse(@"there is no result");
+
+            panel.Iterations = c_Iterations;
+            await panel.RunSimulationAsync();
+            panel.ClearSimulationResultCommand.CanExecute(null).ShouldBeTrue();
+
+            // The earlier result stays while another run is in progress.
+            panel.Iterations = GraphLimits.MaximumSimulationIterations;
+            Task run = panel.RunSimulationAsync();
+            panel.IsRunning.ShouldBeTrue();
+            panel.Summary.ShouldNotBeNull();
+            panel.ClearSimulationResultCommand.CanExecute(null).ShouldBeFalse(@"a run is in progress");
+
+            panel.CancelSimulation();
+            await run.WaitAsync(TimeSpan.FromSeconds(60));
+            panel.ClearSimulationResultCommand.CanExecute(null).ShouldBeTrue();
+        }
+
+        [Fact]
+        public async Task ClearSimulationResultCommand_Given_AResultWithNoValidIteration_Then_ClearsIt()
+        {
+            // The scenario saves and exports such a result, and the panel says that it has none (HasResult).
+            CoreViewModelFixture.EnsureReactiveUIInitialized();
+            using var main = new MainThreadSequencerScope();
+            using var pool = new TaskpoolSequencerScope();
+            using Harness harness = await Harness.MakeAsync();
+            harness.Panel.StartSubscriptions();
+            harness.Core.SimulationSummary = new SimulationSummaryModel { IterationCount = c_Iterations, FailedIterationCount = c_Iterations };
+            Drain(main, pool);
+            harness.Panel.HasResult.ShouldBeFalse();
+            harness.Dialogs.Confirms = true;
+
+            await ClearAsync(harness, main, pool);
+
+            harness.Core.SimulationSummary.ShouldBeNull();
+            harness.Panel.ClearSimulationResultCommand.CanExecute(null).ShouldBeFalse();
+        }
+
+        [Fact]
+        public async Task ClearSimulationResultCommand_Given_ANo_Then_NothingChanges()
+        {
+            CoreViewModelFixture.EnsureReactiveUIInitialized();
+            using var main = new MainThreadSequencerScope();
+            using var pool = new TaskpoolSequencerScope();
+            using Harness harness = await Harness.MakeAsync(await MakeScenarioWithAResultAsync());
+            SimulationChartManagerViewModel panel = harness.Panel;
+            panel.StartSubscriptions();
+            Drain(main, pool);
+            harness.Core.IsProjectScenarioUpdated = false;
+            SimulationSummaryModel summary = panel.Summary.ShouldNotBeNull();
+            harness.Dialogs.Confirms = false;
+
+            await ClearAsync(harness, main, pool);
+
+            harness.Dialogs.Questions.ShouldHaveSingleItem().ShouldBe((
+                Resource.ProjectPlan.Titles.Title_ClearSimulationResult,
+                Resource.ProjectPlan.Messages.Message_ClearSimulationResult));
+            panel.Summary.ShouldBeSameAs(summary);
+            panel.Statistics.ShouldNotBeEmpty();
+            harness.Core.IsProjectScenarioUpdated.ShouldBeFalse();
+        }
+
+        [Fact]
+        public async Task ClearSimulationResultCommand_Given_AYes_Then_TheResultGoesAndTheSettingsStay()
+        {
+            CoreViewModelFixture.EnsureReactiveUIInitialized();
+            using var main = new MainThreadSequencerScope();
+            using var pool = new TaskpoolSequencerScope();
+            using Harness harness = await Harness.MakeAsync();
+            SimulationChartManagerViewModel panel = harness.Panel;
+            panel.StartSubscriptions();
+            Drain(main, pool);
+            panel.Iterations = c_Iterations;
+            panel.UseRandomSeed = false;
+            panel.Seed = 5;
+            panel.TargetFinishTime = 40;
+            await panel.RunSimulationAsync();
+            Drain(main, pool);
+            SimulationSettingsModel settings = harness.Core.SimulationSettings;
+            using (var iterations = new MemoryStream())
+            {
+                await panel.WriteSimulationCsvAsync(iterations, SimulationCsvFile.Iterations);
+                iterations.Length.ShouldBeGreaterThan(0, @"precondition: the panel holds the iterations of the run");
+            }
+            harness.Core.IsProjectScenarioUpdated = false;
+            harness.Dialogs.Confirms = true;
+
+            await ClearAsync(harness, main, pool);
+
+            harness.Dialogs.Errors.ShouldBeEmpty();
+            harness.Core.BuildProjectScenario().SimulationSummary.ShouldBeNull();
+            harness.Core.SimulationSettings.ShouldBe(settings);
+            harness.Core.IsProjectScenarioUpdated.ShouldBeTrue(@"the scenario has another content than its file");
+            panel.HasResult.ShouldBeFalse();
+            panel.IsResultStale.ShouldBeFalse();
+            panel.Statistics.ShouldBeEmpty();
+            panel.Paths.ShouldBeEmpty();
+            panel.Activities.ShouldBeEmpty();
+            panel.SimulationChartPlotModel.GetPlottables().ShouldBeEmpty();
+            panel.StatusText.ShouldBe(Resource.ProjectPlan.Labels.Label_SimulationNoResult);
+            panel.ClearSimulationResultCommand.CanExecute(null).ShouldBeFalse();
+            panel.ExportCsvFilesCommand.CanExecute(null).ShouldBeFalse();
+
+            // The iterations are not in the scenario, and the panel dropped them too.
+            harness.Core.SimulationSummary = new SimulationSummaryModel { IterationCount = 1, ValidIterationCount = 1 };
+            Drain(main, pool);
+            using var none = new MemoryStream();
+            InvalidOperationException ex = await Should.ThrowAsync<InvalidOperationException>(() => panel.WriteSimulationCsvAsync(none, SimulationCsvFile.Iterations));
+            ex.Message.ShouldBe(Resource.ProjectPlan.Messages.Message_SimulationNoIterations);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ClearSimulationResultCommand_Given_APlanThatASimulationCannotRun_Then_TheResultStillGoes(bool hasErrors)
+        {
+            // A copy of a scenario keeps the result. With no activities, or with errors, no run could replace it.
+            CoreViewModelFixture.EnsureReactiveUIInitialized();
+            using var main = new MainThreadSequencerScope();
+            using var pool = new TaskpoolSequencerScope();
+            ProjectScenarioModel saved = await MakeScenarioWithAResultAsync();
+            using Harness harness = await Harness.MakeAsync(saved with
+            {
+                DependentActivities = hasErrors
+                    ? [
+                        new DependentActivityModel { Activity = new ActivityModel { Id = 1, DisplayOrder = 1, Name = "A", Duration = 3 }, Dependencies = [2] },
+                        new DependentActivityModel { Activity = new ActivityModel { Id = 2, DisplayOrder = 2, Name = "B", Duration = 4 }, Dependencies = [1] },
+                    ]
+                    : [],
+            });
+            SimulationChartManagerViewModel panel = harness.Panel;
+            panel.StartSubscriptions();
+            Drain(main, pool);
+            harness.Core.HasCompilationErrors.ShouldBe(hasErrors);
+            panel.HasResult.ShouldBeTrue();
+            await panel.RunSimulationAsync();
+            harness.Dialogs.Errors.ShouldHaveSingleItem(@"precondition: a run is refused");
+            panel.HasResult.ShouldBeTrue(@"precondition: the result stays");
+            harness.Dialogs.Confirms = true;
+
+            await ClearAsync(harness, main, pool);
+
+            harness.Core.SimulationSummary.ShouldBeNull();
+            panel.Statistics.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task ClearSimulationResultCommand_Given_AScenarioThatLoadsWhileTheQuestionIsOpen_Then_ThatScenarioKeepsItsResult()
+        {
+            CoreViewModelFixture.EnsureReactiveUIInitialized();
+            using var main = new MainThreadSequencerScope();
+            using var pool = new TaskpoolSequencerScope();
+            ProjectScenarioModel saved = await MakeScenarioWithAResultAsync();
+            using Harness harness = await Harness.MakeAsync(saved);
+            harness.Panel.StartSubscriptions();
+            Drain(main, pool);
+            harness.Dialogs.ConfirmationGate = new TaskCompletionSource<bool>();
+            harness.Panel.ClearSimulationResultCommand.Execute(null);
+            harness.Dialogs.Questions.ShouldHaveSingleItem();
+
+            harness.Core.ProcessProjectScenario(saved, Guid.NewGuid(), @"Other");
+            Drain(main, pool);
+            harness.Dialogs.ConfirmationGate.SetResult(true);
+            await UntilItEndsAsync(harness, main, pool);
+
+            harness.Core.SimulationSummary.ShouldBe(saved.SimulationSummary);
+            harness.Panel.Statistics.ShouldNotBeEmpty();
+            harness.Core.IsProjectScenarioUpdated.ShouldBeFalse();
         }
 
         #endregion

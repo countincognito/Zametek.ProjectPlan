@@ -196,6 +196,15 @@ namespace Zametek.Resource.ProjectPlan {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The simulation result of this scenario will be cleared. The simulation settings stay as they are. This action is irreversible! Do you wish to continue?.
+        /// </summary>
+        public static string Message_ClearSimulationResult {
+            get {
+                return ResourceManager.GetString("Message_ClearSimulationResult", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The chart has no size yet, because the screen has not shown it. Show the chart, and then save its image again..
         /// </summary>
         public static string Message_ChartHasNoSize {

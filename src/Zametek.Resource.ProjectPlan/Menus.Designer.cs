@@ -88,6 +88,15 @@ namespace Zametek.Resource.ProjectPlan {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Clear Result.
+        /// </summary>
+        public static string Menu_ClearSimulationResult {
+            get {
+                return ResourceManager.GetString("Menu_ClearSimulationResult", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to _Close.
         /// </summary>
         public static string Menu_Close {

@@ -220,6 +220,18 @@ namespace Zametek.ViewModel.ProjectPlan
                 CancelSimulation,
                 ForTheUiThread(this.WhenAnyValue(ssm => ssm.IsRunning)));
 
+            // The result itself, and not HasResult: a scenario also saves and exports a result in which no iteration is valid.
+            IObservable<bool> canClear = ForTheUiThread(this
+                .WhenAnyValue(
+                    ssm => ssm.IsRunning,
+                    ssm => ssm.m_CoreViewModel.SimulationSummary,
+                    (bool isRunning, SimulationSummaryModel? summary) => !isRunning && summary is not null));
+
+            {
+                ReactiveCommand<RxVoid, RxVoid> clearSimulationResultCommand = ReactiveCommand.CreateFromTask(ClearSimulationResultAsync, canClear);
+                ClearSimulationResultCommand = clearSimulationResultCommand;
+            }
+
             ResetSimulationChartCommand = ReactiveCommand.Create(ResetSimulationChart);
 
             {
@@ -587,6 +599,34 @@ namespace Zametek.ViewModel.ProjectPlan
         {
             string share = ((double)count / iterationCount).ToString(@"P1", CultureInfo.CurrentCulture);
             return $@"{count.ToString(CultureInfo.CurrentCulture)} ({share})";
+        }
+
+        private async Task ClearSimulationResultAsync()
+        {
+            try
+            {
+                // The question is about the result of the scenario that is open now. A scenario that loads while the question is
+                // open keeps its result.
+                int scenarioRevision = m_CoreViewModel.ProjectScenarioRevision;
+
+                bool confirmation = await m_DialogService.ShowConfirmationAsync(
+                    Resource.ProjectPlan.Titles.Title_ClearSimulationResult,
+                    string.Empty,
+                    Resource.ProjectPlan.Messages.Message_ClearSimulationResult);
+
+                if (!confirmation)
+                {
+                    return;
+                }
+
+                // The pipeline of the result (StartSubscriptions) empties the tables and the chart, and drops the iterations. The
+                // core takes its lock for this, and the UI thread does not wait for it.
+                await Task.Run(() => m_CoreViewModel.TrySetSimulationSummary(null, scenarioRevision));
+            }
+            catch (Exception ex)
+            {
+                await ReportErrorAsync(ex.Message);
+            }
         }
 
         private void ResetSimulationChart()
@@ -976,6 +1016,8 @@ namespace Zametek.ViewModel.ProjectPlan
         public ICommand RunSimulationCommand { get; }
 
         public ICommand CancelSimulationCommand { get; }
+
+        public ICommand ClearSimulationResultCommand { get; }
 
         public ICommand ResetSimulationChartCommand { get; }
 

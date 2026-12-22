@@ -2231,7 +2231,7 @@ namespace Zametek.Resource.ProjectPlan {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The plan has changed since this simulation ran. Run it again..
+        ///   Looks up a localized string similar to The plan has changed since this simulation ran. Run it again, or clear the result..
         /// </summary>
         public static string Label_SimulationStale {
             get {

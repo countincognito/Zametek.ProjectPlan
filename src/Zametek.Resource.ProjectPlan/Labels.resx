@@ -469,7 +469,7 @@
     <value>Share</value>
   </data>
   <data name="Label_SimulationStale" xml:space="preserve">
-    <value>The plan has changed since this simulation ran. Run it again.</value>
+    <value>The plan has changed since this simulation ran. Run it again, or clear the result.</value>
   </data>
   <data name="Label_SimulationStandardDeviation" xml:space="preserve">
     <value>Standard deviation</value>

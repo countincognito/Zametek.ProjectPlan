@@ -72,6 +72,11 @@ namespace Zametek.Contract.ProjectPlan
 
         ICommand CancelSimulationCommand { get; }
 
+        // Asks, and then removes the result from the scenario. The settings of a run stay. It can run when there is a result and
+        // no run is in progress, also for a plan that a simulation cannot run (no activities, or compilation errors), and for a
+        // result in which no iteration is valid (HasResult is then false).
+        ICommand ClearSimulationResultCommand { get; }
+
         ICommand ResetSimulationChartCommand { get; }
 
         ICommand SaveSimulationChartImageFileCommand { get; }
