@@ -25,6 +25,24 @@
 
 	<StyleInclude Source="avares://Xaml.Behaviors.Interactions.DragAndDrop.DataGrid/Styles.axaml" />
 
+	<!-- The line that shows where a dragged row goes. The package gives it the color SystemAccentColor, which these themes
+	     do not have, and thus no grid showed the line. -->
+	<Style Selector="DataGrid.DragAndDrop DataGridRow.DraggingUp">
+		<Setter Property="AdornerLayer.Adorner">
+			<Template>
+				<Border BorderThickness="0,2,0,0" BorderBrush="{DynamicResource ThemeAccentBrush}"/>
+			</Template>
+		</Setter>
+	</Style>
+
+	<Style Selector="DataGrid.DragAndDrop DataGridRow.DraggingDown">
+		<Setter Property="AdornerLayer.Adorner">
+			<Template>
+				<Border BorderThickness="0,0,0,2" BorderBrush="{DynamicResource ThemeAccentBrush}"/>
+			</Template>
+		</Setter>
+	</Style>
+
 	<Style Selector="TextBox">
 		<Setter Property="FontSize" Value="12"/>
 	</Style>

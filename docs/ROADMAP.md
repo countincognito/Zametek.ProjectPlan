@@ -23,7 +23,17 @@ A stage is one release, or a small number of releases with one subject. The numb
 
 ## Stage 1: 0.11.0
 
-The release candidate 0.11.0-rc.1, and then the final release. Four entries in other sections also have a part in this stage. T094 and T080 give two checks: an open cell edit in a hidden grid, and the outputs of a stopped job (both done on 2026-12-04). The release workflow now checks CI for the commit of the tag (T074). The check passed in its first run, at the tag of 0.11.0-rc.1 on 2026-12-05. T020 gives the build of the packages before the tag.
+The release candidate 0.11.0-rc.1 was released on 2026-12-05. The release candidate 0.11.0-rc.2 comes next, and then the final release.
+
+The maintainer decided on 2026-12-22 to put four refinements into 0.11.0-rc.2. One corrects a fault: a drag of the mouse over the text of a cell moved the row, and it selected no text. The other three are additions:
+
+- The menu "Open Recent" shows the file name of a long path.
+- A button clears the result of a simulation.
+- The dialog "Edit Activities" changes the dependencies of many activities.
+
+Thus, 0.11.0-rc.2 is an exception to the rule for a release candidate.
+
+Four entries in other sections also have a part in this stage. T094 and T080 give two checks: an open cell edit in a hidden grid, and the outputs of a stopped job (both done on 2026-12-04). The release workflow now checks CI for the commit of the tag (T074). The check passed in its first run, at the tag of 0.11.0-rc.1 on 2026-12-05. T020 gives the build of the packages before the tag.
 
 **Planned**
 

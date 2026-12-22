@@ -41,6 +41,7 @@ namespace Zametek.View.ProjectPlan.Tests
             EarnedValue = container.Resolve<IEarnedValueChartManagerViewModel>();
             Activities = container.Resolve<IActivitiesManagerViewModel>();
             Resources = container.Resolve<IResourceSettingsManagerViewModel>();
+            WorkStreams = container.Resolve<IWorkStreamSettingsManagerViewModel>();
             ResourceMetrics = container.Resolve<IResourceMetricManagerViewModel>();
             Effort = container.Resolve<IEffortTrackingManagerViewModel>();
             Progress = container.Resolve<IProgressTrackingManagerViewModel>();
@@ -65,6 +66,8 @@ namespace Zametek.View.ProjectPlan.Tests
         public IActivitiesManagerViewModel Activities { get; }
 
         public IResourceSettingsManagerViewModel Resources { get; }
+
+        public IWorkStreamSettingsManagerViewModel WorkStreams { get; }
 
         public IResourceMetricManagerViewModel ResourceMetrics { get; }
 
