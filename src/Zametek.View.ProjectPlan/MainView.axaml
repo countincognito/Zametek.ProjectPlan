@@ -89,6 +89,14 @@
 									<Setter Property="Header" Value="{Binding Path=Header, Mode=OneWay}"/>
 									<Setter Property="Command" Value="{Binding Path=Command, Mode=OneWay}"/>
 									<Setter Property="CommandParameter" Value="{Binding Path=CommandParameter, Mode=OneWay}"/>
+									<!-- A path that is wider than the menu loses folders from its middle, so that the name of the
+									     file shows. The tooltip has the full path. -->
+									<Setter Property="HeaderTemplate">
+										<DataTemplate x:DataType="x:String">
+											<AccessText Text="{Binding}" TextTrimming="PathSegmentEllipsis"/>
+										</DataTemplate>
+									</Setter>
+									<Setter Property="ToolTip.Tip" Value="{Binding Path=FullPath, Mode=OneWay}"/>
 								</Style>
 							</MenuItem.Styles>
 						</MenuItem>

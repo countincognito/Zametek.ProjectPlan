@@ -14,12 +14,14 @@ namespace Zametek.ViewModel.ProjectPlan
         public RecentProjectFileMenuItemViewModel(
             string header,
             ICommand? command,
-            object? commandParameter)
+            object? commandParameter,
+            string? fullPath)
         {
             ArgumentNullException.ThrowIfNull(header);
             Header = header;
             Command = command;
             CommandParameter = commandParameter;
+            FullPath = fullPath;
         }
 
         public string Header { get; }
@@ -27,5 +29,7 @@ namespace Zametek.ViewModel.ProjectPlan
         public ICommand? Command { get; }
 
         public object? CommandParameter { get; }
+
+        public string? FullPath { get; }
     }
 }
