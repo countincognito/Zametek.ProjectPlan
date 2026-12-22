@@ -471,6 +471,9 @@
   <data name="Message_ClearSimulationResult" xml:space="preserve">
     <value>The simulation result of this scenario will be cleared. The simulation settings stay as they are. This action is irreversible! Do you wish to continue?</value>
   </data>
+  <data name="Message_InvalidDependencies" xml:space="preserve">
+    <value>The text of "{0}" is not valid. Type the IDs of the activities with a comma between them, for example 1,2,3.</value>
+  </data>
   <data name="Message_CompilationTimedOut" xml:space="preserve">
     <value>The compilation did not complete within the time limit of {0} ms and was cancelled. Raise the compilation timeout to allow longer.</value>
   </data>

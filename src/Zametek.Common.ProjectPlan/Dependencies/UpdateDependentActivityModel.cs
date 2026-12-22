@@ -13,6 +13,16 @@ namespace Zametek.Common.ProjectPlan
         public string Notes { get; init; } = string.Empty;
         public bool IsNotesEdited { get; init; } = false;
 
+        // The IDs that the edit adds to the list of the activity, removes from it, or gives it. The updates of one edit share
+        // this list, and thus nothing changes it.
+        public List<int> Dependencies { get; init; } = [];
+        public DependenciesEditMode DependenciesEditMode { get; init; } = DependenciesEditMode.Add;
+        public bool IsDependenciesEdited { get; init; } = false;
+
+        public List<int> PlanningDependencies { get; init; } = [];
+        public DependenciesEditMode PlanningDependenciesEditMode { get; init; } = DependenciesEditMode.Add;
+        public bool IsPlanningDependenciesEdited { get; init; } = false;
+
         public List<int> TargetWorkStreams { get; init; } = [];
         public bool IsTargetWorkStreamsEdited { get; init; } = false;
 

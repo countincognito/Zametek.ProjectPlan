@@ -211,6 +211,43 @@ namespace Zametek.ViewModel.ProjectPlan
         }
 
         /// <summary>
+        /// The list of dependencies that an edit of many activities gives this activity, as the text that its cell takes. The
+        /// updates of the edit share the list of the IDs, and thus this only reads it. An activity never gets its own ID.
+        /// </summary>
+        private string EditDependencies(
+            IManagedActivityViewModel activity,
+            Func<IManagedActivityViewModel, HashSet<int>> dependenciesOf,
+            DependenciesEditMode editMode,
+            IReadOnlyCollection<int> ids)
+        {
+            HashSet<int> dependencies;
+
+            // Only the copy: the setter of the text raises the changes, and it takes this lock again.
+            lock (m_ActivityDataLock)
+            {
+                dependencies = [.. dependenciesOf(activity)];
+            }
+
+            switch (editMode)
+            {
+                case DependenciesEditMode.Add:
+                    dependencies.UnionWith(ids);
+                    break;
+                case DependenciesEditMode.Remove:
+                    dependencies.ExceptWith(ids);
+                    break;
+                case DependenciesEditMode.Replace:
+                    dependencies = [.. ids];
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(editMode), editMode, null);
+            }
+
+            dependencies.Remove(activity.Id);
+            return string.Join(DependenciesStringValidationRule.Separator, dependencies.Order());
+        }
+
+        /// <summary>
         /// Applies the updates to the activities that they name, each of them in one edit, muted. Call it with the lock
         /// of the core held.
         /// </summary>
@@ -244,6 +281,22 @@ namespace Zametek.ViewModel.ProjectPlan
                             if (updateModel.IsNotesEdited)
                             {
                                 activity.Notes = updateModel.Notes;
+                            }
+                            if (updateModel.IsDependenciesEdited)
+                            {
+                                activity.DependenciesString = EditDependencies(
+                                    activity,
+                                    x => x.Dependencies,
+                                    updateModel.DependenciesEditMode,
+                                    updateModel.Dependencies);
+                            }
+                            if (updateModel.IsPlanningDependenciesEdited)
+                            {
+                                activity.PlanningDependenciesString = EditDependencies(
+                                    activity,
+                                    x => x.PlanningDependencies,
+                                    updateModel.PlanningDependenciesEditMode,
+                                    updateModel.PlanningDependencies);
                             }
                             if (updateModel.IsTargetWorkStreamsEdited)
                             {

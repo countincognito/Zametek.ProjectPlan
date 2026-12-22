@@ -205,6 +205,15 @@ namespace Zametek.Resource.ProjectPlan {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The text of "{0}" is not valid. Type the IDs of the activities with a comma between them, for example 1,2,3..
+        /// </summary>
+        public static string Message_InvalidDependencies {
+            get {
+                return ResourceManager.GetString("Message_InvalidDependencies", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The chart has no size yet, because the screen has not shown it. Show the chart, and then save its image again..
         /// </summary>
         public static string Message_ChartHasNoSize {

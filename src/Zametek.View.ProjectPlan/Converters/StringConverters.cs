@@ -14,6 +14,10 @@ namespace Zametek.View.ProjectPlan
             new FuncValueConverter<LogicalOperator, string>(
                 x => ViewModel.ProjectPlan.StringConverters.LogicalOperatorValue(x));
 
+        public static readonly IValueConverter DependenciesEditModeValue =
+            new FuncValueConverter<DependenciesEditMode, string>(
+                x => ViewModel.ProjectPlan.StringConverters.DependenciesEditModeValue(x));
+
         public static readonly IValueConverter DurationDistributionValue =
             new FuncValueConverter<DurationDistribution, string>(
                 x => ViewModel.ProjectPlan.StringConverters.DurationDistributionValue(x));

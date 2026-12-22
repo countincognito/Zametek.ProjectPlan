@@ -19,6 +19,16 @@ namespace Zametek.ViewModel.ProjectPlan
                     _ => throw new ArgumentOutOfRangeException(nameof(x), x, null)
                 });
 
+        public static readonly Func<DependenciesEditMode, string> DependenciesEditModeValue =
+            new(
+                x => x switch
+                {
+                    DependenciesEditMode.Add => Enums.Enum_DependenciesEditMode_Add,
+                    DependenciesEditMode.Remove => Enums.Enum_DependenciesEditMode_Remove,
+                    DependenciesEditMode.Replace => Enums.Enum_DependenciesEditMode_Replace,
+                    _ => throw new ArgumentOutOfRangeException(nameof(x), x, null)
+                });
+
         public static readonly Func<DurationDistribution, string> DurationDistributionValue =
             new(
                 x => x switch

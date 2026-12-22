@@ -1493,7 +1493,7 @@ namespace Zametek.Resource.ProjectPlan {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Planning Dependencies .
+        ///   Looks up a localized string similar to Planning Dependencies.
         /// </summary>
         public static string Label_PlanningDependencies {
             get {

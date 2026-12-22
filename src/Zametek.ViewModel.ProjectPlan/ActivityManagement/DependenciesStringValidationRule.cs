@@ -42,31 +42,40 @@ namespace Zametek.ViewModel.ProjectPlan
             return [.. ids.Distinct().Order()];
         }
 
-        public static (IEnumerable<int>? output, string? errorMessage) Validate(string? value, int id)
+        // The ids of a text that no activity owns: the dialog that edits many activities has one text for all of them. An empty
+        // text has no ids. A wrong text gives null and the error.
+        public static (IList<int>? output, string? errorMessage) ValidateIds(string? value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
                 return ([], null);
             }
             string stripped = StripWhitespace(value);
-            if (!s_StrippedMatch.IsMatch(stripped))
+            if (!s_StrippedMatch.IsMatch(stripped)
+                || Parse(stripped) is not IList<int> output)
             {
                 return (null, Resource.ProjectPlan.Labels.Label_InvalidFormat);
             }
-            if (id != 0)
+            return (output, null);
+        }
+
+        public static (IEnumerable<int>? output, string? errorMessage) Validate(string? value, int id)
+        {
+            (IList<int>? output, string? errorMessage) = ValidateIds(value);
+            if (output is null)
             {
-                IList<int>? output = Parse(stripped);
-                if (output is null)
-                {
-                    return (null, Resource.ProjectPlan.Labels.Label_InvalidFormat);
-                }
-                if (output.Contains(id))
-                {
-                    return (null, Resource.ProjectPlan.Labels.Label_SelfDependency);
-                }
-                return (output, null);
+                return (null, errorMessage);
             }
-            return ([], null);
+            // An activity with no id has no dependencies.
+            if (id == 0)
+            {
+                return ([], null);
+            }
+            if (output.Contains(id))
+            {
+                return (null, Resource.ProjectPlan.Labels.Label_SelfDependency);
+            }
+            return (output, null);
         }
 
         #endregion

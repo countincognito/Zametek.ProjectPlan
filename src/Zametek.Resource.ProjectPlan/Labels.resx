@@ -742,7 +742,7 @@
     <value>Show Today</value>
   </data>
   <data name="Label_PlanningDependencies" xml:space="preserve">
-    <value>Planning Dependencies </value>
+    <value>Planning Dependencies</value>
   </data>
   <data name="Label_Successors" xml:space="preserve">
     <value>Successors</value>

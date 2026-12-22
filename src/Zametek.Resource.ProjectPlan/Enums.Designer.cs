@@ -248,6 +248,33 @@ namespace Zametek.Resource.ProjectPlan {
                 return ResourceManager.GetString("Enum_DisplayStyle_Slanted", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add.
+        /// </summary>
+        public static string Enum_DependenciesEditMode_Add {
+            get {
+                return ResourceManager.GetString("Enum_DependenciesEditMode_Add", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove.
+        /// </summary>
+        public static string Enum_DependenciesEditMode_Remove {
+            get {
+                return ResourceManager.GetString("Enum_DependenciesEditMode_Remove", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Replace.
+        /// </summary>
+        public static string Enum_DependenciesEditMode_Replace {
+            get {
+                return ResourceManager.GetString("Enum_DependenciesEditMode_Replace", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Beta-PERT.

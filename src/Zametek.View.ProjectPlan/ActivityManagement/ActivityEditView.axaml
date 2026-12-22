@@ -2,9 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="200"
+             mc:Ignorable="d" d:DesignWidth="480" d:DesignHeight="200"
 			 xmlns:resources="using:Zametek.Resource.ProjectPlan"
 			 xmlns:local="using:Zametek.View.ProjectPlan"
+			 xmlns:common="using:Zametek.Common.ProjectPlan"
 			 xmlns:u="https://irihi.tech/ursa"
 			 xmlns:vm="using:Zametek.ViewModel.ProjectPlan"
 			 xmlns:sys="using:System"
@@ -20,6 +21,12 @@
       <Setter Property="MinWidth" Value="0"/>
       <Setter Property="MinHeight" Value="0"/>
     </Style>
+
+    <!-- The theme gives an enabled text box no background and no border, and an empty one does not show. This is the
+    background of an editable cell. -->
+    <Style Selector="Grid.editable">
+      <Setter Property="Background" Value="{DynamicResource EditableCellGridBackgroundBrush}"/>
+    </Style>
   </UserControl.Styles>
 
   <UserControl.Resources>
@@ -30,9 +37,11 @@
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="140"/>
       <ColumnDefinition Width="80"/>
-      <ColumnDefinition Width="155"/>
+      <ColumnDefinition Width="240"/>
     </Grid.ColumnDefinitions>
     <Grid.RowDefinitions>
+      <RowDefinition Height="36"/>
+      <RowDefinition Height="36"/>
       <RowDefinition Height="36"/>
       <RowDefinition Height="36"/>
       <RowDefinition Height="36"/>
@@ -50,7 +59,7 @@
 			   HorizontalAlignment="Right"
 			   Margin="0"
 			   Padding="7"
-			   Content="{x:Static resources:Labels.Label_TargetWorkStreams}"/>
+			   Content="{x:Static resources:Labels.Label_Dependencies}"/>
 
     <ToggleSwitch Grid.Row="0" Grid.Column="1"
 					  VerticalAlignment="Center"
@@ -59,9 +68,109 @@
 					  Padding="3"
 					  OffContent="{x:Static resources:Labels.Label_Off}"
 					  OnContent="{x:Static resources:Labels.Label_On}"
+					  IsChecked="{Binding Path=IsDependenciesActive, Mode=TwoWay}"/>
+
+    <Grid Grid.Row="0" Grid.Column="2"
+		  ColumnDefinitions="95,*"
+		  IsEnabled="{Binding Path=IsDependenciesActive, Mode=OneWay}">
+      <ComboBox Grid.Column="0"
+				  Margin="3"
+				  ItemsSource="{Binding Source={local:EnumBindingSource {x:Type common:DependenciesEditMode}}}"
+				  SelectedItem="{Binding Path=DependenciesEditMode, Mode=TwoWay}"
+				  Focusable="True"
+				  VerticalAlignment="Center"
+				  VerticalContentAlignment="Center"
+				  HorizontalAlignment="Stretch"
+				  HorizontalContentAlignment="Left">
+        <ComboBox.ItemTemplate>
+          <DataTemplate>
+            <TextBlock VerticalAlignment="Center"
+							   TextAlignment="Left"
+							   Margin="0"
+							   Padding="3"
+							   Text="{Binding Converter={x:Static local:StringConverters.DependenciesEditModeValue}, Mode=OneWay}"/>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <Grid Grid.Column="1"
+			Classes.editable="{Binding Path=IsDependenciesActive, Mode=OneWay}"
+			Margin="3">
+        <TextBox Focusable="True"
+				 VerticalContentAlignment="Center"
+				 HorizontalAlignment="Stretch"
+				 Text="{Binding Path=DependenciesString, Mode=TwoWay}"/>
+      </Grid>
+    </Grid>
+
+
+
+    <Label Grid.Row="1" Grid.Column="0"
+			   VerticalAlignment="Center"
+			   HorizontalAlignment="Right"
+			   Margin="0"
+			   Padding="7"
+			   Content="{x:Static resources:Labels.Label_PlanningDependencies}"/>
+
+    <ToggleSwitch Grid.Row="1" Grid.Column="1"
+					  VerticalAlignment="Center"
+					  HorizontalAlignment="Center"
+					  Margin="0"
+					  Padding="3"
+					  OffContent="{x:Static resources:Labels.Label_Off}"
+					  OnContent="{x:Static resources:Labels.Label_On}"
+					  IsChecked="{Binding Path=IsPlanningDependenciesActive, Mode=TwoWay}"/>
+
+    <Grid Grid.Row="1" Grid.Column="2"
+		  ColumnDefinitions="95,*"
+		  IsEnabled="{Binding Path=IsPlanningDependenciesActive, Mode=OneWay}">
+      <ComboBox Grid.Column="0"
+				  Margin="3"
+				  ItemsSource="{Binding Source={local:EnumBindingSource {x:Type common:DependenciesEditMode}}}"
+				  SelectedItem="{Binding Path=PlanningDependenciesEditMode, Mode=TwoWay}"
+				  Focusable="True"
+				  VerticalAlignment="Center"
+				  VerticalContentAlignment="Center"
+				  HorizontalAlignment="Stretch"
+				  HorizontalContentAlignment="Left">
+        <ComboBox.ItemTemplate>
+          <DataTemplate>
+            <TextBlock VerticalAlignment="Center"
+							   TextAlignment="Left"
+							   Margin="0"
+							   Padding="3"
+							   Text="{Binding Converter={x:Static local:StringConverters.DependenciesEditModeValue}, Mode=OneWay}"/>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <Grid Grid.Column="1"
+			Classes.editable="{Binding Path=IsPlanningDependenciesActive, Mode=OneWay}"
+			Margin="3">
+        <TextBox Focusable="True"
+				 VerticalContentAlignment="Center"
+				 HorizontalAlignment="Stretch"
+				 Text="{Binding Path=PlanningDependenciesString, Mode=TwoWay}"/>
+      </Grid>
+    </Grid>
+
+
+
+    <Label Grid.Row="2" Grid.Column="0"
+			   VerticalAlignment="Center"
+			   HorizontalAlignment="Right"
+			   Margin="0"
+			   Padding="7"
+			   Content="{x:Static resources:Labels.Label_TargetWorkStreams}"/>
+
+    <ToggleSwitch Grid.Row="2" Grid.Column="1"
+					  VerticalAlignment="Center"
+					  HorizontalAlignment="Center"
+					  Margin="0"
+					  Padding="3"
+					  OffContent="{x:Static resources:Labels.Label_Off}"
+					  OnContent="{x:Static resources:Labels.Label_On}"
 					  IsChecked="{Binding Path=IsWorkStreamSelectorActive, Mode=TwoWay}"/>
 
-    <u:MultiComboBox Grid.Row="0" Grid.Column="2"
+    <u:MultiComboBox Grid.Row="2" Grid.Column="2"
 						 Margin="3"
 						 MaxHeight="200"
 						 Width="{x:Static sys:Double.NaN}"
@@ -84,14 +193,14 @@
 
 
 
-    <Label Grid.Row="1" Grid.Column="0"
+    <Label Grid.Row="3" Grid.Column="0"
 			   VerticalAlignment="Center"
 			   HorizontalAlignment="Right"
 			   Margin="0"
 			   Padding="7"
 			   Content="{x:Static resources:Labels.Label_TargetResources}"/>
 
-    <ToggleSwitch Grid.Row="1" Grid.Column="1"
+    <ToggleSwitch Grid.Row="3" Grid.Column="1"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
 					  Margin="0"
@@ -100,7 +209,7 @@
 				      OnContent="{x:Static resources:Labels.Label_On}"
 					  IsChecked="{Binding Path=IsResourceSelectorActive, Mode=TwoWay}"/>
 
-    <u:MultiComboBox Grid.Row="1" Grid.Column="2"
+    <u:MultiComboBox Grid.Row="3" Grid.Column="2"
 						 Margin="3"
 						 MaxHeight="200"
 						 Width="{x:Static sys:Double.NaN}"
@@ -123,14 +232,14 @@
 
 
 
-    <Label Grid.Row="2" Grid.Column="0"
+    <Label Grid.Row="4" Grid.Column="0"
 			   VerticalAlignment="Center"
 			   HorizontalAlignment="Right"
 			   Margin="0"
 			   Padding="7"
 			   Content="{x:Static resources:Labels.Label_HasNoCost}"/>
 
-    <ToggleSwitch Grid.Row="2" Grid.Column="1"
+    <ToggleSwitch Grid.Row="4" Grid.Column="1"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
 					  Margin="0"
@@ -139,7 +248,7 @@
 				      OnContent="{x:Static resources:Labels.Label_On}"
 					  IsChecked="{Binding Path=IsHasNoCostActive, Mode=TwoWay}"/>
 
-    <ToggleSwitch Grid.Row="2" Grid.Column="2"
+    <ToggleSwitch Grid.Row="4" Grid.Column="2"
 					  Margin="3"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
@@ -151,14 +260,14 @@
 
 
 
-    <Label Grid.Row="3" Grid.Column="0"
+    <Label Grid.Row="5" Grid.Column="0"
 			   VerticalAlignment="Center"
 			   HorizontalAlignment="Right"
 			   Margin="0"
 			   Padding="7"
 			   Content="{x:Static resources:Labels.Label_HasNoBilling}"/>
 
-    <ToggleSwitch Grid.Row="3" Grid.Column="1"
+    <ToggleSwitch Grid.Row="5" Grid.Column="1"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
 					  Margin="0"
@@ -167,7 +276,7 @@
 				      OnContent="{x:Static resources:Labels.Label_On}"
 					  IsChecked="{Binding Path=IsHasNoBillingActive, Mode=TwoWay}"/>
 
-    <ToggleSwitch Grid.Row="3" Grid.Column="2"
+    <ToggleSwitch Grid.Row="5" Grid.Column="2"
 					  Margin="3"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
@@ -179,14 +288,14 @@
 
 
 
-    <Label Grid.Row="4" Grid.Column="0"
+    <Label Grid.Row="6" Grid.Column="0"
 			   VerticalAlignment="Center"
 			   HorizontalAlignment="Right"
 			   Margin="0"
 			   Padding="7"
 			   Content="{x:Static resources:Labels.Label_HasNoEffort}"/>
 
-    <ToggleSwitch Grid.Row="4" Grid.Column="1"
+    <ToggleSwitch Grid.Row="6" Grid.Column="1"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
 					  Margin="0"
@@ -195,7 +304,7 @@
 				      OnContent="{x:Static resources:Labels.Label_On}"
 					  IsChecked="{Binding Path=IsHasNoEffortActive, Mode=TwoWay}"/>
 
-    <ToggleSwitch Grid.Row="4" Grid.Column="2"
+    <ToggleSwitch Grid.Row="6" Grid.Column="2"
 					  Margin="3"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
@@ -207,14 +316,14 @@
 
 
 
-    <Label Grid.Row="5" Grid.Column="0"
+    <Label Grid.Row="7" Grid.Column="0"
 			   VerticalAlignment="Center"
 			   HorizontalAlignment="Right"
 			   Margin="0"
 			   Padding="7"
 			   Content="{x:Static resources:Labels.Label_HasNoRisk}"/>
 
-    <ToggleSwitch Grid.Row="5" Grid.Column="1"
+    <ToggleSwitch Grid.Row="7" Grid.Column="1"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
 					  Margin="0"
@@ -223,7 +332,7 @@
 				      OnContent="{x:Static resources:Labels.Label_On}"
 					  IsChecked="{Binding Path=IsHasNoRiskActive, Mode=TwoWay}"/>
 
-    <ToggleSwitch Grid.Row="5" Grid.Column="2"
+    <ToggleSwitch Grid.Row="7" Grid.Column="2"
 					  Margin="3"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
@@ -235,14 +344,14 @@
 
 
 
-    <Label Grid.Row="6" Grid.Column="0"
+    <Label Grid.Row="8" Grid.Column="0"
 			   VerticalAlignment="Center"
 			   HorizontalAlignment="Right"
 			   Margin="0"
 			   Padding="7"
 			   Content="{x:Static resources:Labels.Label_IsHiddenFromCharts}"/>
 
-    <ToggleSwitch Grid.Row="6" Grid.Column="1"
+    <ToggleSwitch Grid.Row="8" Grid.Column="1"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
 					  Margin="0"
@@ -251,7 +360,7 @@
 				      OnContent="{x:Static resources:Labels.Label_On}"
 					  IsChecked="{Binding Path=IsIsHiddenFromChartsActive, Mode=TwoWay}"/>
 
-    <ToggleSwitch Grid.Row="6" Grid.Column="2"
+    <ToggleSwitch Grid.Row="8" Grid.Column="2"
 					  Margin="3"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
@@ -263,14 +372,14 @@
 
 
 
-    <Label Grid.Row="7" Grid.Column="0"
+    <Label Grid.Row="9" Grid.Column="0"
 			   VerticalAlignment="Center"
 			   HorizontalAlignment="Right"
 			   Margin="0"
 			   Padding="7"
 			   Content="{x:Static resources:Labels.Label_TargetResourceOperator}"/>
 
-    <ToggleSwitch Grid.Row="7" Grid.Column="1"
+    <ToggleSwitch Grid.Row="9" Grid.Column="1"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
 					  Margin="0"
@@ -279,7 +388,7 @@
 				      OnContent="{x:Static resources:Labels.Label_On}"
 					  IsChecked="{Binding Path=IsTargetResourceOperatorActive, Mode=TwoWay}"/>
 
-    <ComboBox Grid.Row="7" Grid.Column="2"
+    <ComboBox Grid.Row="9" Grid.Column="2"
 				  Margin="3"
 				  ItemsSource="{Binding Source={local:EnumBindingSource {x:Type zmg:LogicalOperator}}}"
 				  SelectedItem="{Binding Path=TargetResourceOperator, Mode=TwoWay}"
@@ -302,14 +411,14 @@
 
 
 
-    <Label Grid.Row="8" Grid.Column="0"
+    <Label Grid.Row="10" Grid.Column="0"
 			   VerticalAlignment="Center"
 			   HorizontalAlignment="Right"
 			   Margin="0"
 			   Padding="7"
 			   Content="{x:Static resources:Labels.Label_OverrideColor}"/>
 
-    <ToggleSwitch Grid.Row="8" Grid.Column="1"
+    <ToggleSwitch Grid.Row="10" Grid.Column="1"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
 					  Margin="0"
@@ -318,7 +427,7 @@
 				      OnContent="{x:Static resources:Labels.Label_On}"
 					  IsChecked="{Binding Path=IsOverrideColorActive, Mode=TwoWay}"/>
 
-    <ToggleSwitch Grid.Row="8" Grid.Column="2"
+    <ToggleSwitch Grid.Row="10" Grid.Column="2"
 					  Margin="3"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
@@ -330,14 +439,14 @@
 
 
 
-    <Label Grid.Row="9" Grid.Column="0"
+    <Label Grid.Row="11" Grid.Column="0"
 			   VerticalAlignment="Center"
 			   HorizontalAlignment="Right"
 			   Margin="0"
 			   Padding="7"
 			   Content="{x:Static resources:Labels.Label_ColorFormat}"/>
 
-    <ToggleSwitch Grid.Row="9" Grid.Column="1"
+    <ToggleSwitch Grid.Row="11" Grid.Column="1"
 					  VerticalAlignment="Center"
 					  HorizontalAlignment="Center"
 					  Margin="0"
@@ -346,7 +455,7 @@
 				      OnContent="{x:Static resources:Labels.Label_On}"
 					  IsChecked="{Binding Path=IsColorFormatActive, Mode=TwoWay}"/>
 
-    <ColorPicker Grid.Row="9" Grid.Column="2"
+    <ColorPicker Grid.Row="11" Grid.Column="2"
 				 Cursor="Hand"
 				 IsEnabled="{Binding Path=IsColorFormatActive, Mode=OneWay}"
 				 Color="{Binding Path=ColorFormat, Mode=TwoWay, Converter={StaticResource colorFormatToColorConverter}, UpdateSourceTrigger=LostFocus}"
