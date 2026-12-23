@@ -28,34 +28,6 @@ namespace Zametek.View.ProjectPlan.Tests
         }
 
         /// <summary>
-        /// Counts the ends of the runs of a command.
-        /// </summary>
-        private sealed class RunEnds
-            : IObserver<bool>
-        {
-            private bool m_IsExecuting;
-
-            public int Count { get; private set; }
-
-            public void OnNext(bool value)
-            {
-                if (m_IsExecuting && !value)
-                {
-                    Count++;
-                }
-                m_IsExecuting = value;
-            }
-
-            public void OnError(Exception error)
-            {
-            }
-
-            public void OnCompleted()
-            {
-            }
-        }
-
-        /// <summary>
         /// Executes the command as the menu does, and waits for the end of the run.
         /// </summary>
         private static async Task RunAsync(ApplicationDriver app, ICommand command, string what)

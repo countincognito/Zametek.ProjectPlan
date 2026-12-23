@@ -23,6 +23,7 @@ namespace Zametek.View.ProjectPlan
         private IDisposable? m_CompilationErrorSub;
         private IMainViewModel? m_ViewModel;
         private WindowToastManager? m_ToastManager;
+        private TopLevel? m_ShortcutTopLevel;
         private bool m_CanExit;
         const int c_MaxToastItems = 3;
 
@@ -90,6 +91,7 @@ namespace Zametek.View.ProjectPlan
                 {
                     MaxItems = c_MaxToastItems
                 };
+                AddShortcuts(topLevel);
 
                 m_UpdateCursorSub = m_ViewModel.WhenAnyValue(
                     main => main.IsBusy,
@@ -124,6 +126,25 @@ namespace Zametek.View.ProjectPlan
             m_UpdateThemeSub?.Dispose();
             m_CompilationErrorSub?.Dispose();
             m_ToastManager?.Uninstall();
+            RemoveShortcuts();
+        }
+
+        // A key goes to the element with the focus, and then up through its parents. When nothing has the
+        // focus, for example directly after the start, the key goes to the top level only. This control is
+        // below the top level, so the top level must have the shortcuts too. A shortcut still runs one time
+        // when the focus is in this control, because the first key binding that matches handles the key.
+        private void AddShortcuts(TopLevel? topLevel)
+        {
+            RemoveShortcuts();
+            topLevel?.KeyBindings.AddRange(KeyBindings);
+            m_ShortcutTopLevel = topLevel;
+        }
+
+        // This control has no top level at its Unloaded, so it uses the one that got the shortcuts.
+        private void RemoveShortcuts()
+        {
+            m_ShortcutTopLevel?.KeyBindings.RemoveAll(KeyBindings.Contains);
+            m_ShortcutTopLevel = null;
         }
 
         private void Exit_Click(object? sender, RoutedEventArgs e)

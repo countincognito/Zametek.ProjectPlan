@@ -33,6 +33,8 @@ The maintainer decided on 2026-12-22 to put four refinements into 0.11.0-rc.2. O
 
 Thus, 0.11.0-rc.2 is an exception to the rule for a release candidate.
 
+The release candidate 0.11.0-rc.1 also showed a fault, and 0.11.0-rc.2 corrects it. A shortcut, for example Ctrl+S, did nothing when nothing in the window had the focus. The fault came with 0.10.0.
+
 Four entries in other sections also have a part in this stage. T094 and T080 give two checks: an open cell edit in a hidden grid, and the outputs of a stopped job (both done on 2026-12-04). The release workflow now checks CI for the commit of the tag (T074). The check passed in its first run, at the tag of 0.11.0-rc.1 on 2026-12-05. T020 gives the build of the packages before the tag.
 
 **Planned**

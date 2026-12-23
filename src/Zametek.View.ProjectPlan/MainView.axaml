@@ -16,6 +16,7 @@
 		xmlns:common="using:Zametek.Common.ProjectPlan"
 		x:DataType="vm:MainViewModel"
 		xmlns:u="https://irihi.tech/ursa">
+	<!-- The top level gets these too (see AddShortcuts in the code-behind), because a key goes there when nothing has the focus. -->
 	<UserControl.KeyBindings>
 		<KeyBinding x:DataType="vm:MainViewModel"
 					Command="{Binding Path=OpenProjectFileCommand, Mode=OneWay}"
