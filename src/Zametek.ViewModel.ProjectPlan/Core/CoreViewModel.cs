@@ -2492,6 +2492,7 @@ namespace Zametek.ViewModel.ProjectPlan
             {
                 TrackingSeriesSet = m_OutputService.ComputeTrackingSeriesSet(
                     MapActivityModels(),
+                    HasCompilationErrors,
                     ResourceSettings,
                     HasResources);
             }

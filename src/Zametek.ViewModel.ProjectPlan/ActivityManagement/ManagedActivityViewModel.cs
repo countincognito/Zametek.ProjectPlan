@@ -197,9 +197,38 @@ namespace Zametek.ViewModel.ProjectPlan
 
         #region Private Methods
 
+        // A time beyond the largest time of the compiler has no date. The compiler refuses such a plan (P0080), but the finish
+        // of the last compile follows a new duration before that. The calendar counts its days one at a time, on the UI
+        // thread, and a duration of 1,000,000 days then stopped the application for more than half a minute for each date.
+        private static bool HasDate(int? time) =>
+            time is >= -GraphLimits.MaximumTimeValue and <= GraphLimits.MaximumTimeValue;
+
+        // The number and the date of a constraint. A number beyond the largest time of the compiler stays as it is and has no
+        // date (see HasDate), so that the compiler refuses it. The calendar counted to it and back: the load of a plan with a
+        // constraint of 1,000,000 days took more than a minute, and a larger number went past the last date of .NET.
+        private (int?, DateTimeOffset?) CalculateConstraint(int? input) =>
+            input > GraphLimits.MaximumTimeValue
+                ? (input, null)
+                : m_DateTimeCalculator.CalculateTimeAndDateTime(ProjectStart, input);
+
+        // Counts the numbers of the constraints again from their dates, for a new start or a new calendar. A constraint that has
+        // a number and no date keeps its number. A count from the date that it does not have would remove the constraint.
+        private void RecountConstraints(bool skipValidation = false, bool keepWarning = false)
+        {
+            if (m_MinimumEarliestStartDateTime.HasValue || !MinimumEarliestStartTime.HasValue)
+            {
+                SetMinimumEarliestStartTimes(m_MinimumEarliestStartDateTime, skipValidation, keepWarning);
+            }
+
+            if (m_MaximumLatestFinishDateTime.HasValue || !MaximumLatestFinishTime.HasValue)
+            {
+                SetMaximumLatestFinishTimes(m_MaximumLatestFinishDateTime, skipValidation, keepWarning);
+            }
+        }
+
         private void SetMinimumEarliestStartTimes(int? input)
         {
-            (int? intValue, DateTimeOffset? dateTimeOffsetValue) = m_DateTimeCalculator.CalculateTimeAndDateTime(ProjectStart, input);
+            (int? intValue, DateTimeOffset? dateTimeOffsetValue) = CalculateConstraint(input);
 
             // Validate integer value.
             ValidateMinimumEarliestStartTime(intValue);
@@ -244,7 +273,7 @@ namespace Zametek.ViewModel.ProjectPlan
 
         private void SetMaximumLatestFinishTimes(int? input)
         {
-            (int? intValue, DateTimeOffset? dateTimeOffsetValue) = m_DateTimeCalculator.CalculateTimeAndDateTime(ProjectStart, input);
+            (int? intValue, DateTimeOffset? dateTimeOffsetValue) = CalculateConstraint(input);
 
             // Validate integer value.
             ValidateMaximumLatestFinishTime(intValue);
@@ -607,8 +636,7 @@ namespace Zametek.ViewModel.ProjectPlan
                 //this.RaisePropertyChanged(nameof(LatestStartDateTimeOffset));
                 //this.RaisePropertyChanged(nameof(EarliestFinishDateTimeOffset));
                 //this.RaisePropertyChanged(nameof(LatestFinishDateTimeOffset));
-                SetMinimumEarliestStartTimes(m_MinimumEarliestStartDateTime);
-                SetMaximumLatestFinishTimes(m_MaximumLatestFinishDateTime);
+                RecountConstraints();
             }
         }
 
@@ -993,7 +1021,7 @@ namespace Zametek.ViewModel.ProjectPlan
         {
             get
             {
-                if (EarliestStartTime.HasValue)
+                if (HasDate(EarliestStartTime))
                 {
                     if (MinimumEarliestStartDateTime.HasValue)
                     {
@@ -1022,7 +1050,7 @@ namespace Zametek.ViewModel.ProjectPlan
         {
             get
             {
-                if (LatestStartTime.HasValue)
+                if (HasDate(LatestStartTime))
                 {
                     return m_DateTimeCalculator.DisplayLatestStartDate(
                         EarliestStartDateTimeOffset.GetValueOrDefault(),
@@ -1041,7 +1069,7 @@ namespace Zametek.ViewModel.ProjectPlan
         {
             get
             {
-                if (EarliestFinishTime.HasValue)
+                if (HasDate(EarliestFinishTime))
                 {
                     return m_DateTimeCalculator.DisplayFinishDate(
                         EarliestStartDateTimeOffset.GetValueOrDefault(),
@@ -1081,7 +1109,7 @@ namespace Zametek.ViewModel.ProjectPlan
         {
             get
             {
-                if (LatestFinishTime.HasValue)
+                if (HasDate(LatestFinishTime))
                 {
                     return m_DateTimeCalculator.DisplayFinishDate(
                         LatestStartDateTimeOffset.GetValueOrDefault(),
@@ -1296,8 +1324,7 @@ namespace Zametek.ViewModel.ProjectPlan
         public void UpdateEarliestStartAndLatestFinishDateTimes()
         {
             RefreshStartAndFinishValues();
-            SetMinimumEarliestStartTimes(m_MinimumEarliestStartDateTime, skipValidation: true, keepWarning: true);
-            SetMaximumLatestFinishTimes(m_MaximumLatestFinishDateTime, skipValidation: true, keepWarning: true);
+            RecountConstraints(skipValidation: true, keepWarning: true);
         }
 
         public DependentActivityModel DeepCopy()

@@ -12,7 +12,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
 {
     /// <summary>
     /// Tests for the outputs that the core builds from a compilation (the graphs, the series and the metrics): that each
-    /// build reads what it should, and that a plan which does not compile has no graphs.
+    /// build reads what it should, and that a plan which does not compile has no graphs and no tracking series.
     ///
     /// CompilationOutputService builds them, and the core gives it the inputs. A cascade and the Build methods of the core
     /// reach the same builds by two routes, so a test goes through both where it can. A scenario load runs the cascade
@@ -55,6 +55,32 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             core.BuildVertexGraph();
 
             Describe(core.ArrowGraph, core.VertexGraph).ShouldBe(empty, "a Build method built a graph for a plan that does not compile");
+        }
+
+        [Fact]
+        public void ProcessProjectScenario_Given_ADurationThatTheCompilerRefuses_Then_ThereIsNoTrackingSeries()
+        {
+            // The series had a point for each day of the duration, and a duration of 2147483647 days used all the memory.
+            ProjectScenarioModel scenario = CoreViewModelFixture.CreateProjectScenario(1) with
+            {
+                DependentActivities =
+                [
+                    new DependentActivityModel { Activity = new ActivityModel { Id = 1, DisplayOrder = 1, Name = "A", Duration = GraphLimits.MaximumTimeValue + 1 } },
+                ],
+            };
+            string empty = Describe(new TrackingSeriesSetModel());
+            using CoreViewModel core = CoreViewModelFixture.Create();
+
+            // A load builds the outputs with the cascade.
+            core.ProcessProjectScenario(scenario, Guid.NewGuid(), @"Test");
+
+            core.GraphCompilation.CompilationErrors.Select(x => x.ErrorCode).ShouldContain(GraphCompilationErrorCode.P0080);
+            Describe(core.TrackingSeriesSet).ShouldBe(empty, "the cascade built a series for a plan that does not compile");
+
+            // The Build method reads the same flag.
+            core.BuildTrackingSeriesSet();
+
+            Describe(core.TrackingSeriesSet).ShouldBe(empty, "the Build method built a series for a plan that does not compile");
         }
 
         #region The times of the vertex graph

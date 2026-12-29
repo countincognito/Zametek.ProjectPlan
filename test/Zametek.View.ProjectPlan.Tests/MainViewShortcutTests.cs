@@ -25,7 +25,11 @@ namespace Zametek.View.ProjectPlan.Tests
     {
         private const string c_ActivitiesGrid = @"ActivitiesGrid";
 
+        // More than the size of a double click, which is 4 units for a mouse.
+        private const double c_ClickDistance = 16.0;
+
         private readonly ApplicationFixture m_Fixture;
+        private int m_ClickSide = 1;
 
         public MainViewShortcutTests(ApplicationFixture fixture)
         {
@@ -79,18 +83,25 @@ namespace Zametek.View.ProjectPlan.Tests
             (Key.L, PhysicalKey.L, main.SaveLayoutCommand),
         ];
 
-        private static async Task ClickAsync(ApplicationDriver app, Control control)
+        /// <summary>
+        /// Clicks the control, and never at the place of the click before. Two clicks at one place within the double click time
+        /// are a double click, and Dock floats a tab on it: on a fast computer, the tab left the window with the focus.
+        /// </summary>
+        private async Task ClickAsync(ApplicationDriver app, Control control)
         {
             control.BringIntoView();
             await app.SettleAsync();
-            Point middle = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), app.Window).ShouldNotBeNull();
-            app.Window.MouseMove(middle);
-            app.Window.MouseDown(middle, MouseButton.Left);
-            app.Window.MouseUp(middle, MouseButton.Left);
+            control.Bounds.Width.ShouldBeGreaterThan(c_ClickDistance, @"precondition: two places to click");
+            m_ClickSide = -m_ClickSide;
+            double x = (control.Bounds.Width + (m_ClickSide * c_ClickDistance)) / 2;
+            Point place = control.TranslatePoint(new Point(x, control.Bounds.Height / 2), app.Window).ShouldNotBeNull();
+            app.Window.MouseMove(place);
+            app.Window.MouseDown(place, MouseButton.Left);
+            app.Window.MouseUp(place, MouseButton.Left);
             await app.SettleAsync();
         }
 
-        private static async Task MoveFocusAsync(ApplicationDriver app, FocusPlace place)
+        private async Task MoveFocusAsync(ApplicationDriver app, FocusPlace place)
         {
             switch (place)
             {

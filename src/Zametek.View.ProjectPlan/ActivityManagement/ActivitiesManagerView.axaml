@@ -324,7 +324,8 @@
 												Focusable="True"
 												Margin="0"
 												Padding="0"
-												Minimum="0"/>
+												Minimum="0"
+												Maximum="{x:Static zmg:GraphLimits.MaximumTimeValue}"/>
 						</DataTemplate>
 					</DataGridTemplateColumn.CellEditingTemplate>
 				</DataGridTemplateColumn>
@@ -363,7 +364,8 @@
 												Focusable="True"
 												Margin="0"
 												Padding="0"
-												Minimum="0"/>
+												Minimum="0"
+												Maximum="{x:Static zmg:GraphLimits.MaximumTimeValue}"/>
 						</DataTemplate>
 					</DataGridTemplateColumn.CellEditingTemplate>
 				</DataGridTemplateColumn>
@@ -402,7 +404,8 @@
 												Focusable="True"
 												Margin="0"
 												Padding="0"
-												Minimum="0"/>
+												Minimum="0"
+												Maximum="{x:Static zmg:GraphLimits.MaximumTimeValue}"/>
 						</DataTemplate>
 					</DataGridTemplateColumn.CellEditingTemplate>
 				</DataGridTemplateColumn>
@@ -935,7 +938,8 @@
 												Focusable="True"
 												Margin="0"
 												Padding="0"
-												Minimum="0"/>
+												Minimum="0"
+												Maximum="{x:Static zmg:GraphLimits.MaximumTimeValue}"/>
 						</DataTemplate>
 					</DataGridTemplateColumn.CellEditingTemplate>
 				</DataGridTemplateColumn>
@@ -985,7 +989,8 @@
 													Focusable="True"
 													Margin="0"
 													Padding="0"
-													Minimum="0"/>
+													Minimum="0"
+													Maximum="{x:Static zmg:GraphLimits.MaximumTimeValue}"/>
 
 								<CalendarDatePicker IsVisible="{Binding Path=ShowDates, Mode=OneWay}"
 													SelectedDate="{Binding Path=MinimumEarliestStartDateTime, Mode=TwoWay}"
@@ -1045,7 +1050,8 @@
 													Focusable="True"
 													Margin="0"
 													Padding="0"
-													Minimum="0"/>
+													Minimum="0"
+													Maximum="{x:Static zmg:GraphLimits.MaximumTimeValue}"/>
 
 								<CalendarDatePicker IsVisible="{Binding Path=ShowDates, Mode=OneWay}"
 													SelectedDate="{Binding Path=MaximumLatestFinishDateTime, Mode=TwoWay}"

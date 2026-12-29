@@ -130,5 +130,17 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             var date = new DateTime(year, month, day);
             return new DateTimeOffset(date, TimeZoneInfo.Local.GetUtcOffset(date));
         }
+
+        [Theory]
+        [InlineData(100_000, 100_000)]
+        [InlineData(100_001, 100_000)]
+        [InlineData(int.MaxValue, 100_000)]
+        public void Resolve_Given_ANumber_Then_ItStopsAtTheLargestTimeOfTheCompiler(int target, int expected)
+        {
+            // The calendar counts to the date of the target, and a target of 1,000,000 days took more than a minute and a half.
+            var settings = new SimulationSettingsModel { TargetFinishTime = target };
+
+            SimulationTargetHelper.Resolve(settings, new DateTimeCalculator(TimeProvider.System), new DateTimeOffset(2027, 1, 4, 0, 0, 0, TimeSpan.Zero)).ShouldBe(expected);
+        }
     }
 }

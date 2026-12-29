@@ -69,7 +69,7 @@ An activity has three estimates of its duration, in working days: `OptimisticDur
 
 - An optimistic duration above ML is ML, and a pessimistic duration below ML is ML. A most likely duration below 0 is 0. The schema gives each duration and each time of an activity a minimum of 0, because a value below 0 is probably a mistake.
 
-- A duration above 100,000 days does not compile (`P0080`).
+- A duration above 100,000 days does not compile (`P0080`). The same limit is for `MinimumFreeSlack`, `MinimumEarliestStartTime` and `MaximumLatestFinishTime`.
 
 - `zpp` calculates `Duration` again when it reads the file. Thus, set `MostLikelyDuration`. When an activity has `MostLikelyDuration`, a change to `Duration` alone changes nothing. A plan that has no estimates can set `Duration` and leave out the estimates.
 
@@ -123,7 +123,7 @@ The export of a workbook has the column `IsHiddenFromCharts` on the sheets "Acti
 
 - A constraint date before `ProjectStart` counts as day 0. `zpp` and the application give a warning for such a date (refer to [What zpp checks before the load](#what-zpp-checks-before-the-load)).
 
-- `SimulationSettings.TargetFinishTime` is the target of the simulation: a finish time, as a number of working days. `TargetFinishDateTime` gives the target as a date. The project is done by the end of that date. For example, the deadline "done by June 30" means "done by the end of June 30", and the date is `2027-06-30`. When the settings have both, the date takes the place of the number.
+- `SimulationSettings.TargetFinishTime` is the target of the simulation: a finish time, as a number of working days. `TargetFinishDateTime` gives the target as a date. The project is done by the end of that date. For example, the deadline "done by June 30" means "done by the end of June 30", and the date is `2027-06-30`. When the settings have both, the date takes the place of the number. A number above 100,000 counts as 100,000, because no schedule goes past that day.
 
 - The finish time of a target date is the number of working days from the effective start up to and including the date. With weekends and a start on Monday 2027-01-04, the target date Friday 2027-01-15 is the finish time 10. A target date that is not a working day gives the time of the working day before it. A target date before `ProjectStart` gives day 0, and `zpp` gives a warning for it.
 
