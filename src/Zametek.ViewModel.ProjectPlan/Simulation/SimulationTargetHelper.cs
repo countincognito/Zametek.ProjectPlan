@@ -1,5 +1,6 @@
 using Zametek.Common.ProjectPlan;
 using Zametek.Contract.ProjectPlan;
+using Zametek.Maths.Graphs;
 
 namespace Zametek.ViewModel.ProjectPlan
 {
@@ -32,7 +33,9 @@ namespace Zametek.ViewModel.ProjectPlan
         }
 
         /// <summary>
-        /// The target that a run uses, or null when the settings have none.
+        /// The target that a run uses, or null when the settings have none. No schedule goes past the largest time of the
+        /// compiler, and thus a target above it has the probability of that time. The calendar counts to the date of the
+        /// target one day at a time, and a target of 1,000,000 days took more than a minute and a half.
         /// </summary>
         public static int? Resolve(
             SimulationSettingsModel settings,
@@ -40,9 +43,10 @@ namespace Zametek.ViewModel.ProjectPlan
             DateTimeOffset projectStart)
         {
             ArgumentNullException.ThrowIfNull(settings);
-            return settings.TargetFinishDateTime is DateTimeOffset date
+            int? target = settings.TargetFinishDateTime is DateTimeOffset date
                 ? FinishTimeByEndOf(dateTimeCalculator, projectStart, date)
                 : settings.TargetFinishTime;
+            return target > GraphLimits.MaximumTimeValue ? GraphLimits.MaximumTimeValue : target;
         }
 
         /// <summary>

@@ -341,98 +341,61 @@ namespace Zametek.ViewModel.ProjectPlan
             if (endTime > 0)
             {
                 // Plan.
-                // Build out a matrix of how we would expect progress to proceed
-                // for each activity if conditions were predictable.
+                // The time spent up to the end of each day, if conditions were predictable. Each activity in progress adds one
+                // day for each resource that it uses, and an activity that has finished keeps the days that it added. Thus, a
+                // running total is enough, and each day costs only the activities that are in progress on it. A matrix with a
+                // point for each activity on each day took 4.8 GB for a chain of 2,000 activities over 16,000 days.
 
-                var progressTimeline = new List<Dictionary<int, TrackingPointModel>>();
+                // The activities by their start. OrderBy is stable, so the place of an activity keeps the order of the series.
+                List<(ActivityModel Activity, int Order, int StartTime, int FinishTime)> startingActivities = [.. orderedActivities
+                    .Select((activity, order) => (
+                        Activity: activity,
+                        Order: order,
+                        StartTime: Math.Max(0, activity.EarliestStartTime.GetValueOrDefault()),
+                        FinishTime: activity.EarliestFinishTime.GetValueOrDefault()))
+                    .Where(x => x.FinishTime > x.StartTime)
+                    .OrderBy(x => x.StartTime)];
 
-                for (int i = 0; i < endTime; i++)
+                // The activities in progress, by their place in the series: the points of a day are in the order of the series.
+                var activitiesInProgress = new SortedList<int, (ActivityModel Activity, int FinishTime)>();
+                int nextStart = 0;
+                double runningTotalSpent = 0.0;
+
+                foreach (ResourceTrackingAccumulator accumulator in resourceTrackingLookup.Values)
                 {
-                    progressTimeline.Add([]);
+                    accumulator.CurrentValue = 0.0;
                 }
-
-                // Cycle through each activity and add its individual progress to the matrix.
-                foreach (ActivityModel activity in orderedActivities)
-                {
-                    int startTime = activity.EarliestStartTime.GetValueOrDefault();
-                    int finishTime = activity.EarliestFinishTime.GetValueOrDefault();
-
-                    // Check finish time < endtime
-                    ArgumentOutOfRangeException.ThrowIfGreaterThan(finishTime, endTime);
-
-                    // Do not bother if these values are not valid.
-                    if (finishTime > startTime)
-                    {
-                        double plannedProgress = 0.0;
-
-                        // Cycle through each time index.
-                        for (int timeIndex = 0; timeIndex < endTime; timeIndex++)
-                        {
-                            // Only need to increment during the period of activity.
-                            if (timeIndex >= startTime
-                                && timeIndex < finishTime)
-                            {
-                                plannedProgress++;
-                            }
-
-                            Dictionary<int, TrackingPointModel> trackingPointLookup = progressTimeline[timeIndex];
-
-                            if (!trackingPointLookup.TryGetValue(activity.Id, out TrackingPointModel? trackingPointModel))
-                            {
-                                trackingPointModel = new TrackingPointModel
-                                {
-                                    Time = timeIndex,
-                                    ActivityId = activity.Id,
-                                    ActivityName = activity.Name,
-                                    Value = plannedProgress,
-                                    ValuePercentage = 0.0,
-                                };
-                                trackingPointLookup.Add(activity.Id, trackingPointModel);
-                            }
-                            else
-                            {
-                                trackingPointModel.Value = plannedProgress;
-                                trackingPointModel.ValuePercentage = 0.0;
-                            }
-                        }
-                    }
-                }
-
-                // At this stage we need to cycle across all the time periods and
-                // work out how the time spent on each activity has contributed to
-                // overall progress.
-
-                Dictionary<int, ActivityModel> activityLookup = orderedActivities.ToDictionary(activity => activity.Id);
 
                 // Cycle through each time index.
                 for (int timeIndex = 0; timeIndex < endTime; timeIndex++)
                 {
-                    double runningTotalSpent = 0.0;
-                    Dictionary<int, TrackingPointModel> trackingPointLookup = progressTimeline[timeIndex];
-
-                    foreach (ResourceTrackingAccumulator accumulator in resourceTrackingLookup.Values)
+                    for (int index = activitiesInProgress.Count - 1; index >= 0; index--)
                     {
-                        accumulator.CurrentValue = 0.0;
+                        if (activitiesInProgress.GetValueAtIndex(index).FinishTime <= timeIndex)
+                        {
+                            activitiesInProgress.RemoveAt(index);
+                        }
                     }
 
-                    // Now cycle across each activity at this time index.
-                    foreach (KeyValuePair<int, TrackingPointModel> trackingPoint in trackingPointLookup)
+                    while (nextStart < startingActivities.Count
+                        && startingActivities[nextStart].StartTime == timeIndex)
                     {
-                        int activityId = trackingPoint.Key;
-                        double portionOfActivityDuration = trackingPoint.Value.Value;
+                        (ActivityModel activity, int order, _, int finishTime) = startingActivities[nextStart];
+                        activitiesInProgress.Add(order, (activity, finishTime));
+                        nextStart++;
+                    }
 
-                        if (activityLookup.TryGetValue(activityId, out ActivityModel? activity))
+                    foreach ((ActivityModel activity, _) in activitiesInProgress.Values)
+                    {
+                        // Remember to count the time spent for each resource used.
+                        runningTotalSpent += activity.AllocatedToResources.Count;
+
+                        // Attribute one unit of that count to each allocated resource.
+                        foreach (int resourceId in activity.AllocatedToResources)
                         {
-                            // Remember to count the time spent for each resource used.
-                            runningTotalSpent += activity.AllocatedToResources.Count * portionOfActivityDuration;
-
-                            // Attribute one unit of that count to each allocated resource.
-                            foreach (int resourceId in activity.AllocatedToResources)
+                            if (resourceTrackingLookup.TryGetValue(resourceId, out ResourceTrackingAccumulator? accumulator))
                             {
-                                if (resourceTrackingLookup.TryGetValue(resourceId, out ResourceTrackingAccumulator? accumulator))
-                                {
-                                    accumulator.CurrentValue += portionOfActivityDuration;
-                                }
+                                accumulator.CurrentValue++;
                             }
                         }
                     }
@@ -441,44 +404,31 @@ namespace Zametek.ViewModel.ProjectPlan
                     // that are being worked on at this moment in time.
 
                     int time = timeIndex + 1; // Since the equivalent finish time would be the next day.
+                    double percentage = totalWorkingTime == 0 ? 0.0 : 100.0 * runningTotalSpent / totalWorkingTime;
 
-                    foreach (KeyValuePair<int, TrackingPointModel> trackingPoint in trackingPointLookup)
+                    foreach ((ActivityModel activity, _) in activitiesInProgress.Values)
                     {
-                        int activityId = trackingPoint.Key;
-
-                        double percentage = totalWorkingTime == 0 ? 0.0 : 100.0 * runningTotalSpent / totalWorkingTime;
-
-                        if (activityLookup.TryGetValue(activityId, out ActivityModel? activity))
+                        planPointSeries.Add(new TrackingPointModel
                         {
-                            int startTime = activity.EarliestStartTime.GetValueOrDefault();
-                            int finishTime = activity.EarliestFinishTime.GetValueOrDefault();
+                            Time = time,
+                            ActivityId = activity.Id,
+                            ActivityName = activity.Name,
+                            Value = runningTotalSpent,
+                            ValuePercentage = percentage
+                        });
 
-                            if (timeIndex >= startTime
-                                && timeIndex < finishTime)
+                        foreach (int resourceId in activity.AllocatedToResources)
+                        {
+                            if (resourceTrackingLookup.TryGetValue(resourceId, out ResourceTrackingAccumulator? accumulator))
                             {
-                                planPointSeries.Add(new TrackingPointModel
+                                accumulator.Plan.Add(new TrackingPointModel
                                 {
                                     Time = time,
-                                    ActivityId = activityId,
+                                    ActivityId = activity.Id,
                                     ActivityName = activity.Name,
-                                    Value = runningTotalSpent,
-                                    ValuePercentage = percentage
+                                    Value = accumulator.CurrentValue,
+                                    ValuePercentage = totalWorkingTime == 0 ? 0.0 : 100.0 * accumulator.CurrentValue / totalWorkingTime
                                 });
-
-                                foreach (int resourceId in activity.AllocatedToResources)
-                                {
-                                    if (resourceTrackingLookup.TryGetValue(resourceId, out ResourceTrackingAccumulator? accumulator))
-                                    {
-                                        accumulator.Plan.Add(new TrackingPointModel
-                                        {
-                                            Time = time,
-                                            ActivityId = activityId,
-                                            ActivityName = activity.Name,
-                                            Value = accumulator.CurrentValue,
-                                            ValuePercentage = totalWorkingTime == 0 ? 0.0 : 100.0 * accumulator.CurrentValue / totalWorkingTime
-                                        });
-                                    }
-                                }
                             }
                         }
                     }
@@ -544,8 +494,8 @@ namespace Zametek.ViewModel.ProjectPlan
                     // This is for tracking the working progresses for each activity.
                     Dictionary<int, int> runningWorkingProgresses = orderedActivities.ToDictionary(activity => activity.Id, activity => 0);
 
-                    // Cycle through each time index.
-                    for (int timeIndex = 0; timeIndex <= endTime; timeIndex++)
+                    // Cycle through each time index that has a tracker. A day with none changes no percentage and adds no point.
+                    foreach (int timeIndex in DaysOfTrackers(activityBehaviourLookup.Values.SelectMany(x => x.activityTrackerLookup.Keys), endTime))
                     {
                         // Here we need to update the running percentage completion for each activity.
                         foreach ((ActivityModel activity, Dictionary<int, ActivityTrackerModel> activityTrackerLookup) in activityBehaviourLookup.Values)
@@ -685,8 +635,8 @@ namespace Zametek.ViewModel.ProjectPlan
                         activityNames.TryAdd(activity.Id, activity.Name);
                     }
 
-                    // Cycle through each time index.
-                    for (int timeIndex = 0; timeIndex <= endTime; timeIndex++)
+                    // Cycle through each time index that has a tracker, as for the progress.
+                    foreach (int timeIndex in DaysOfTrackers(resourceBehaviourLookup.Values.SelectMany(x => x.resourceTrackerLookup.Keys), endTime))
                     {
                         // Here we need to update the running percentage effort for each resource. Only a resource with a tracker
                         // for this time index adds any. The loop over each activity for each resource on each day made the
@@ -922,6 +872,15 @@ namespace Zametek.ViewModel.ProjectPlan
 
             return trackingSeriesSet;
         }
+
+        // The days from the start to the end time that have a tracker, each one time and in order.
+        private static List<int> DaysOfTrackers(
+            IEnumerable<int> trackerTimes,
+            int endTime) =>
+            [.. trackerTimes
+                .Where(time => time >= 0 && time <= endTime)
+                .Distinct()
+                .Order()];
 
         // The day of the projected finish: the planned value over the slope of the line through the progress. A slope that is
         // not above zero gives no finish. A slope near zero gave a day of many millions: the cast to int then had no meaning,

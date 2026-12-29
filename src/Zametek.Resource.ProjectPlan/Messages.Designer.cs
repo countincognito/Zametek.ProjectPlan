@@ -196,6 +196,24 @@ namespace Zametek.Resource.ProjectPlan {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The simulation result of this scenario will be cleared. The simulation settings stay as they are. This action is irreversible! Do you wish to continue?.
+        /// </summary>
+        public static string Message_ClearSimulationResult {
+            get {
+                return ResourceManager.GetString("Message_ClearSimulationResult", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The text of "{0}" is not valid. Type the IDs of the activities with a comma between them, for example 1,2,3..
+        /// </summary>
+        public static string Message_InvalidDependencies {
+            get {
+                return ResourceManager.GetString("Message_InvalidDependencies", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The chart has no size yet, because the screen has not shown it. Show the chart, and then save its image again..
         /// </summary>
         public static string Message_ChartHasNoSize {
@@ -971,6 +989,15 @@ namespace Zametek.Resource.ProjectPlan {
         public static string Message_PlanActivities {
             get {
                 return ResourceManager.GetString("Message_PlanActivities", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Activity {0} -&gt; {1} is {2}, which is outside the supported range of {3} to {4}.
+        /// </summary>
+        public static string Message_PlanActivityValueOutOfRange {
+            get {
+                return ResourceManager.GetString("Message_PlanActivityValueOutOfRange", resourceCulture);
             }
         }
 

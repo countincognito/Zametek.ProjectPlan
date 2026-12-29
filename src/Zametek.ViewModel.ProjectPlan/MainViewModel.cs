@@ -677,18 +677,19 @@ namespace Zametek.ViewModel.ProjectPlan
             {
                 // Menu headers treat a single underscore as an access key marker, so
                 // underscores in the displayed path must be escaped by doubling them.
-                // The command parameter carries the unescaped path.
+                // The command parameter and the full path carry the unescaped path.
                 string header = recentPath.Replace(@"_", @"__");
-                menuItems.Add(new RecentProjectFileMenuItemViewModel(header, OpenRecentProjectFileCommand, recentPath));
+                menuItems.Add(new RecentProjectFileMenuItemViewModel(header, OpenRecentProjectFileCommand, recentPath, recentPath));
             }
 
             if (menuItems.Count > 0)
             {
                 // A "-" header is Avalonia's convention for a menu separator.
-                menuItems.Add(new RecentProjectFileMenuItemViewModel(@"-", null, null));
+                menuItems.Add(new RecentProjectFileMenuItemViewModel(@"-", null, null, null));
                 menuItems.Add(new RecentProjectFileMenuItemViewModel(
                     Resource.ProjectPlan.Menus.Menu_ClearRecentlyOpened,
                     ClearRecentProjectFilePathsCommand,
+                    null,
                     null));
             }
 

@@ -1,4 +1,5 @@
 using ReactiveUI;
+using System.Globalization;
 using Zametek.Common.ProjectPlan;
 using Zametek.Contract.ProjectPlan;
 using Zametek.Maths.Graphs;
@@ -42,9 +43,87 @@ namespace Zametek.ViewModel.ProjectPlan
 
         #region Private Members
 
+        private static string? FindError(bool isActive, string field, string? value)
+        {
+            if (!isActive || DependenciesStringValidationRule.ValidateIds(value).output is not null)
+            {
+                return null;
+            }
+            return string.Format(CultureInfo.CurrentCulture, Resource.ProjectPlan.Messages.Message_InvalidDependencies, field);
+        }
+
+        private static IList<int> IdsOf(bool isActive, string? value) =>
+            isActive ? DependenciesStringValidationRule.ValidateIds(value).output ?? [] : [];
+
         #endregion
 
         #region IActivityManagerViewModel Members
+
+        private string m_DependenciesString = string.Empty;
+        public string DependenciesString
+        {
+            get => m_DependenciesString;
+            set
+            {
+                m_DependenciesString = value;
+                this.RaisePropertyChanged();
+            }
+        }
+
+        private DependenciesEditMode m_DependenciesEditMode = DependenciesEditMode.Add;
+        public DependenciesEditMode DependenciesEditMode
+        {
+            get => m_DependenciesEditMode;
+            set
+            {
+                m_DependenciesEditMode = value;
+                this.RaisePropertyChanged();
+            }
+        }
+
+        private bool m_IsDependenciesActive;
+        public bool IsDependenciesActive
+        {
+            get => m_IsDependenciesActive;
+            set
+            {
+                m_IsDependenciesActive = value;
+                this.RaisePropertyChanged();
+            }
+        }
+
+        private string m_PlanningDependenciesString = string.Empty;
+        public string PlanningDependenciesString
+        {
+            get => m_PlanningDependenciesString;
+            set
+            {
+                m_PlanningDependenciesString = value;
+                this.RaisePropertyChanged();
+            }
+        }
+
+        private DependenciesEditMode m_PlanningDependenciesEditMode = DependenciesEditMode.Add;
+        public DependenciesEditMode PlanningDependenciesEditMode
+        {
+            get => m_PlanningDependenciesEditMode;
+            set
+            {
+                m_PlanningDependenciesEditMode = value;
+                this.RaisePropertyChanged();
+            }
+        }
+
+        private bool m_IsPlanningDependenciesActive;
+        public bool IsPlanningDependenciesActive
+        {
+            get => m_IsPlanningDependenciesActive;
+            set
+            {
+                m_IsPlanningDependenciesActive = value;
+                this.RaisePropertyChanged();
+            }
+        }
 
         public IResourceSelectorViewModel ResourceSelector { get; }
 
@@ -248,8 +327,17 @@ namespace Zametek.ViewModel.ProjectPlan
             }
         }
 
+        public string? FindError() =>
+            FindError(IsDependenciesActive, Resource.ProjectPlan.Labels.Label_Dependencies, DependenciesString)
+                ?? FindError(IsPlanningDependenciesActive, Resource.ProjectPlan.Labels.Label_PlanningDependencies, PlanningDependenciesString);
+
         public UpdateDependentActivityModel BuildUpdateModel()
         {
+            if (FindError() is string error)
+            {
+                throw new InvalidOperationException(error);
+            }
+
             var updateModel = new UpdateDependentActivityModel
             {
                 Name = string.Empty,
@@ -257,6 +345,12 @@ namespace Zametek.ViewModel.ProjectPlan
 
                 Notes = string.Empty,
                 IsNotesEdited = false,
+
+                DependenciesEditMode = DependenciesEditMode,
+                IsDependenciesEdited = IsDependenciesActive,
+
+                PlanningDependenciesEditMode = PlanningDependenciesEditMode,
+                IsPlanningDependenciesEdited = IsPlanningDependenciesActive,
 
                 IsTargetWorkStreamsEdited = IsWorkStreamSelectorActive,
 
@@ -286,6 +380,8 @@ namespace Zametek.ViewModel.ProjectPlan
                 ColorFormat = ColorFormat,
                 IsColorFormatEdited = IsColorFormatActive,
             };
+            updateModel.Dependencies.AddRange(IdsOf(IsDependenciesActive, DependenciesString));
+            updateModel.PlanningDependencies.AddRange(IdsOf(IsPlanningDependenciesActive, PlanningDependenciesString));
             updateModel.TargetResources.AddRange(ResourceSelector.SelectedResourceIds);
             updateModel.TargetWorkStreams.AddRange(WorkStreamSelector.SelectedWorkStreamIds);
             return updateModel;

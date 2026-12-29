@@ -314,15 +314,29 @@ namespace Zametek.ViewModel.ProjectPlan
                     m_CoreViewModel.ResourceSettings.Resources,
                     m_CoreViewModel.WorkStreamSettings.WorkStreams);
 
-                bool result = await m_DialogService.ShowContextAsync(
-                    title: Resource.ProjectPlan.Titles.Title_EditActivities,
-                    header: string.Empty,
-                    message: Resource.ProjectPlan.Messages.Message_EditActivities,
-                    context: editViewModel);
-
-                if (!result)
+                while (true)
                 {
-                    return;
+                    bool result = await m_DialogService.ShowContextAsync(
+                        title: Resource.ProjectPlan.Titles.Title_EditActivities,
+                        header: string.Empty,
+                        message: Resource.ProjectPlan.Messages.Message_EditActivities,
+                        context: editViewModel);
+
+                    if (!result)
+                    {
+                        return;
+                    }
+
+                    if (editViewModel.FindError() is not string error)
+                    {
+                        break;
+                    }
+
+                    // The dialog closes with each OK. It opens again with all that the user entered, and nothing is applied.
+                    await m_DialogService.ShowErrorAsync(
+                        Resource.ProjectPlan.Titles.Title_Error,
+                        string.Empty,
+                        error);
                 }
 
                 UpdateDependentActivityModel updateModel = editViewModel.BuildUpdateModel();

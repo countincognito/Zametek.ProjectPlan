@@ -129,16 +129,20 @@
 					</StackPanel>
 				</StackPanel>
 
-				<!-- The buttons stay enabled while a run is in progress: one of them stops it. -->
-				<StackPanel Orientation="Horizontal"
-							Spacing="7">
+				<!-- The buttons stay enabled while a run is in progress: one of them stops it. The dock is narrow, and a button
+					 that does not fit goes to the next line. -->
+				<WrapPanel ItemSpacing="7"
+						   LineSpacing="7">
 					<Button VerticalContentAlignment="Center"
 							Command="{Binding Path=Simulation.RunSimulationCommand, Mode=OneWay}"
 							Content="{x:Static resources:Menus.Menu_RunSimulation}" />
 					<Button VerticalContentAlignment="Center"
 							Command="{Binding Path=Simulation.CancelSimulationCommand, Mode=OneWay}"
 							Content="{x:Static resources:Menus.Menu_CancelSimulation}" />
-				</StackPanel>
+					<Button VerticalContentAlignment="Center"
+							Command="{Binding Path=Simulation.ClearSimulationResultCommand, Mode=OneWay}"
+							Content="{x:Static resources:Menus.Menu_ClearSimulationResult}" />
+				</WrapPanel>
 			</StackPanel>
 		</ScrollViewer>
 	</DockPanel>

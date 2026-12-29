@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Zametek.Contract.ProjectPlan;
@@ -20,6 +21,12 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
 
         /// <summary>The answers to the questions with named choices, in their order. With no answer left, the user closes the dialog.</summary>
         public Queue<int> ChoiceAnswers { get; } = [];
+
+        /// <summary>
+        /// What the user does in the dialogs that edit something, in their order: each one gets what the dialog shows, changes it,
+        /// and says if the user chose OK. With none left, the user cancels the dialog.
+        /// </summary>
+        public Queue<Func<object, bool>> ContextAnswers { get; } = [];
 
         public List<(string Name, string Directory, IList<IFileFilter> Filters)> SaveDialogs { get; } = [];
 
@@ -60,7 +67,8 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
 
         public Task ShowInfoAsync(string title, string header, string message, double height, double width, bool showMainPageLink = false) => InfoGate?.Task ?? Task.CompletedTask;
 
-        public Task<bool> ShowContextAsync(string title, string header, string message, object context) => Task.FromResult(false);
+        public Task<bool> ShowContextAsync(string title, string header, string message, object context) =>
+            Task.FromResult(ContextAnswers.TryDequeue(out Func<object, bool>? answer) && answer(context));
 
         public Task<bool> ShowContextAsync(string title, string header, string message, object context, double height, double width) => Task.FromResult(false);
 

@@ -478,6 +478,68 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             untouched.HasNoCost.ShouldBeFalse();
         }
 
+        // The plan of the two theories below: activity 3 depends on 1, and activity 4 on 1 and 2. Activity 5 has no edit.
+        private static Harness HarnessWithDependencies(bool arePlanning)
+        {
+            List<int>[] lists = [[], [], [1], [1, 2], [1]];
+            var harness = new Harness();
+            harness.Graph.AddActivities(
+                harness.Owner,
+                s_Monday,
+                [.. lists.Select((list, i) => arePlanning ? Model(i + 1) with { PlanningDependencies = list } : Model(i + 1, dependencies: list))]);
+            return harness;
+        }
+
+        // The updates of one edit share one list of IDs, as the dialog of many activities makes them.
+        private static void EditDependencies(Harness harness, bool arePlanning, DependenciesEditMode editMode, List<int> ids)
+        {
+            var update = arePlanning
+                ? new UpdateDependentActivityModel { IsPlanningDependenciesEdited = true, PlanningDependenciesEditMode = editMode, PlanningDependencies = ids }
+                : new UpdateDependentActivityModel { IsDependenciesEdited = true, DependenciesEditMode = editMode, Dependencies = ids };
+
+            harness.Graph.UpdateActivities([update with { Id = 3 }, update with { Id = 4 }]);
+        }
+
+        // The IDs hold the ID of each activity of the edit (3 and 4), and an ID that no activity has (99).
+        [Theory]
+        [InlineData(DependenciesEditMode.Add, false, new[] { 1, 2, 4, 99 }, new[] { 1, 2, 3, 99 })]
+        [InlineData(DependenciesEditMode.Add, true, new[] { 1, 2, 4, 99 }, new[] { 1, 2, 3, 99 })]
+        [InlineData(DependenciesEditMode.Remove, false, new[] { 1 }, new[] { 1 })]
+        [InlineData(DependenciesEditMode.Remove, true, new[] { 1 }, new[] { 1 })]
+        [InlineData(DependenciesEditMode.Replace, false, new[] { 2, 4, 99 }, new[] { 2, 3, 99 })]
+        [InlineData(DependenciesEditMode.Replace, true, new[] { 2, 4, 99 }, new[] { 2, 3, 99 })]
+        public void UpdateActivities_Given_DependencyIds_Then_EachActivityGetsItsOwnListWithNoIdOfItsOwn(DependenciesEditMode editMode, bool arePlanning, int[] expectedOf3, int[] expectedOf4)
+        {
+            using Harness harness = HarnessWithDependencies(arePlanning);
+            List<int> ids = [2, 3, 4, 99];
+
+            EditDependencies(harness, arePlanning, editMode, ids);
+
+            HashSet<int> ListOf(int id, bool ofPlanning) => ofPlanning ? Activity(harness, id).PlanningDependencies : Activity(harness, id).Dependencies;
+            ListOf(3, arePlanning).Order().ShouldBe(expectedOf3);
+            ListOf(4, arePlanning).Order().ShouldBe(expectedOf4);
+            ListOf(5, arePlanning).ShouldBe([1], @"no update names this activity");
+            new[] { 3, 4, 5 }.SelectMany(x => ListOf(x, !arePlanning)).ShouldBeEmpty(@"the other kind of dependency does not change");
+            ids.ShouldBe([2, 3, 4, 99], @"the activities share the list, and nothing changes it");
+        }
+
+        [Theory]
+        [InlineData(DependenciesEditMode.Add, false, new[] { 1 }, new[] { 1, 2 })]
+        [InlineData(DependenciesEditMode.Add, true, new[] { 1 }, new[] { 1, 2 })]
+        [InlineData(DependenciesEditMode.Remove, false, new[] { 1 }, new[] { 1, 2 })]
+        [InlineData(DependenciesEditMode.Remove, true, new[] { 1 }, new[] { 1, 2 })]
+        [InlineData(DependenciesEditMode.Replace, false, new int[0], new int[0])]
+        [InlineData(DependenciesEditMode.Replace, true, new int[0], new int[0])]
+        public void UpdateActivities_Given_NoDependencyIds_Then_OnlyAReplacementClearsTheLists(DependenciesEditMode editMode, bool arePlanning, int[] expectedOf3, int[] expectedOf4)
+        {
+            using Harness harness = HarnessWithDependencies(arePlanning);
+
+            EditDependencies(harness, arePlanning, editMode, []);
+
+            (arePlanning ? Activity(harness, 3).PlanningDependencies : Activity(harness, 3).Dependencies).Order().ShouldBe(expectedOf3);
+            (arePlanning ? Activity(harness, 4).PlanningDependencies : Activity(harness, 4).Dependencies).Order().ShouldBe(expectedOf4);
+        }
+
         // Some of the properties of an activity commit an edit of their own when they are set, and the name does not. A name
         // that was edited is the case that needs the commit of the update, and the commit marks the plan of the owner as updated.
         [Fact]
@@ -511,6 +573,8 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
                         Id = 1,
                         Name = "Renamed",
                         Notes = "Some notes",
+                        Dependencies = [2],
+                        PlanningDependencies = [2],
                         TargetWorkStreams = [2],
                         TargetResources = [2],
                         TargetResourceOperator = LogicalOperator.OR,
@@ -525,6 +589,8 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
 
             activity.Name.ShouldBe("A");
             activity.Notes.ShouldBeNullOrEmpty();
+            activity.Dependencies.ShouldBeEmpty();
+            activity.PlanningDependencies.ShouldBeEmpty();
             activity.TargetWorkStreams.ShouldBe(new HashSet<int> { 1 });
             activity.TargetResources.ShouldBe(new HashSet<int> { 1 });
             activity.TargetResourceOperator.ShouldNotBe(LogicalOperator.OR);

@@ -1,4 +1,5 @@
 using Shouldly;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Xunit;
@@ -782,6 +783,136 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
 
             set.ByResource[0].Plan.Last().Value.ShouldBe(10.0, c_Tolerance);
             set.ByResource[0].Progress.Last().Value.ShouldBe(7.0, c_Tolerance);
+        }
+
+        #endregion
+
+        #region The plan series against its definition
+
+        // Activities with random windows, some at one time and some with no days, resources and days between them.
+        private static List<ActivityModel> CreateRandomActivities(int seed)
+        {
+            var random = new Random(seed);
+            var activities = new List<ActivityModel>();
+
+            for (int id = 1; id <= 25; id++)
+            {
+                int start = random.Next(0, 40);
+                int duration = random.Next(0, 12);
+                activities.Add(new ActivityModel
+                {
+                    Id = id,
+                    Name = $@"Activity {id}",
+                    Duration = duration,
+                    HasNoEffort = random.Next(8) == 0,
+                    EarliestStartTime = start,
+                    EarliestFinishTime = start + duration,
+                    // Resource 9 is not in the settings.
+                    AllocatedToResources = [.. new[] { 1, 2, 3, 9 }.Where(_ => random.Next(2) == 0)],
+                });
+            }
+
+            return activities;
+        }
+
+        // The days that the activity has had by the end of this day.
+        private static int DaysWorked(ActivityModel activity, int day)
+        {
+            int start = activity.EarliestStartTime.GetValueOrDefault();
+            return Math.Clamp(day + 1 - start, 0, activity.EarliestFinishTime.GetValueOrDefault() - start);
+        }
+
+        // The first point, and then a point for each activity in progress on each day, with the days worked of all of them.
+        private static List<TrackingPointModel> ExpectedPlan(
+            IReadOnlyList<ActivityModel> orderedActivities,
+            Func<ActivityModel, int> unitsOf)
+        {
+            double totalWorkingTime = orderedActivities.Sum(x => x.AllocatedToResources.Count * x.Duration);
+            int endTime = orderedActivities.Max(x => x.EarliestFinishTime.GetValueOrDefault());
+            List<TrackingPointModel> points = [new TrackingPointModel()];
+
+            for (int day = 0; day < endTime; day++)
+            {
+                double value = orderedActivities.Sum(x => unitsOf(x) * DaysWorked(x, day));
+
+                foreach (ActivityModel activity in orderedActivities
+                    .Where(x => x.EarliestStartTime <= day && day < x.EarliestFinishTime))
+                {
+                    points.Add(new TrackingPointModel
+                    {
+                        Time = day + 1,
+                        ActivityId = activity.Id,
+                        ActivityName = activity.Name,
+                        Value = value,
+                        ValuePercentage = 100.0 * value / totalWorkingTime,
+                    });
+                }
+            }
+
+            return points;
+        }
+
+        private static List<string> Describe(IEnumerable<TrackingPointModel> points) =>
+            [.. points.Select(x => FormattableString.Invariant($@"{x.Time}|{x.ActivityId}|{x.ActivityName}|{x.Value:R}|{x.ValuePercentage:R}"))];
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(4)]
+        [InlineData(5)]
+        public void BuildTrackingSeriesSet_Given_RandomActivities_Then_ThePlanSeriesAreThoseOfTheDefinition(int seed)
+        {
+            List<ActivityModel> activities = CreateRandomActivities(seed);
+            List<ActivityModel> ordered = [.. activities
+                .Where(x => !x.HasNoEffort)
+                .OrderBy(x => x.EarliestFinishTime)
+                .ThenBy(x => x.EarliestStartTime)];
+
+            TrackingSeriesSetModel set = CreateService().BuildTrackingSeriesSet(
+                activities,
+                CreateResourceSettings(),
+                hasResources: true,
+                new PresetColorSequence());
+
+            Describe(set.Plan).ShouldBe(Describe(ExpectedPlan(ordered, x => x.AllocatedToResources.Count)));
+
+            foreach (ResourceTrackingSeriesModel resourceSeries in set.ByResource)
+            {
+                int resourceId = resourceSeries.ResourceId;
+                List<TrackingPointModel> expected = [.. ExpectedPlan(ordered, x => x.AllocatedToResources.Contains(resourceId) ? 1 : 0)
+                    .Where(x => x.ActivityId == 0 || ordered.Single(y => y.Id == x.ActivityId).AllocatedToResources.Contains(resourceId))];
+                Describe(resourceSeries.Plan).ShouldBe(Describe(expected), $@"resource {resourceId}");
+            }
+        }
+
+        [Fact]
+        public void BuildTrackingSeriesSet_Given_ALongChainOfActivities_Then_TheMemoryFollowsThePointsAndNotTheActivitiesTimesTheDays()
+        {
+            // A chain of 800 activities of 10 days, one after the other. The series has one point for each of the 8,000 days.
+            const int activityCount = 800;
+            const int duration = 10;
+            List<ActivityModel> activities = [.. Enumerable.Range(0, activityCount).Select(x => new ActivityModel
+            {
+                Id = x + 1,
+                Name = $@"Activity {x + 1}",
+                Duration = duration,
+                EarliestStartTime = x * duration,
+                EarliestFinishTime = (x + 1) * duration,
+                AllocatedToResources = [1],
+            })];
+            ResourceSchedulingService service = CreateService();
+            ResourceSettingsModel resourceSettings = CreateResourceSettings();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+
+            TrackingSeriesSetModel set = service.BuildTrackingSeriesSet(activities, resourceSettings, hasResources: true, new PresetColorSequence());
+
+            long megabytes = (GC.GetAllocatedBytesForCurrentThread() - before) / (1024 * 1024);
+            set.Plan.Count.ShouldBe((activityCount * duration) + 1);
+            set.Plan.Last().Value.ShouldBe(activityCount * duration);
+
+            // A point for each activity on each day took more than 600 MB.
+            megabytes.ShouldBeLessThan(40);
         }
 
         #endregion

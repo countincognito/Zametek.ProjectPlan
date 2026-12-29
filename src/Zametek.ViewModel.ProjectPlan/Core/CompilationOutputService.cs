@@ -73,6 +73,7 @@ namespace Zametek.ViewModel.ProjectPlan
 
             TrackingSeriesSetModel trackingSeriesSet = ComputeTrackingSeriesSet(
                 inputs.ActivityModels,
+                inputs.HasCompilationErrors,
                 inputs.ResourceSettings,
                 inputs.HasResources,
                 presetColors);
@@ -176,17 +177,26 @@ namespace Zametek.ViewModel.ProjectPlan
 
         public TrackingSeriesSetModel ComputeTrackingSeriesSet(
             IList<ActivityModel> activityModels,
+            bool hasCompilationErrors,
             ResourceSettingsModel resourceSettings,
             bool hasResources) =>
-            ComputeTrackingSeriesSet(activityModels, resourceSettings, hasResources, m_BuildColors);
+            ComputeTrackingSeriesSet(activityModels, hasCompilationErrors, resourceSettings, hasResources, m_BuildColors);
 
         public TrackingSeriesSetModel ComputeTrackingSeriesSet(
             IList<ActivityModel> activityModels,
+            bool hasCompilationErrors,
             ResourceSettingsModel resourceSettings,
             bool hasResources,
             IPresetColorSequence presetColors)
         {
             CascadeDiagnostics.RecordBuild($@"{nameof(CoreViewModel)}.{nameof(CoreViewModel.BuildTrackingSeriesSet)}");
+
+            // A plan that did not compile has no schedule to track, and its times can be beyond each limit: the compiler
+            // refuses a duration of 1,000,000 days, and the series then had a point for each of those days.
+            if (hasCompilationErrors)
+            {
+                return new TrackingSeriesSetModel();
+            }
 
             return m_ResourceSchedulingService.BuildTrackingSeriesSet(
                 activityModels,

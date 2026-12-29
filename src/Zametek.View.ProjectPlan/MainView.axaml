@@ -16,6 +16,7 @@
 		xmlns:common="using:Zametek.Common.ProjectPlan"
 		x:DataType="vm:MainViewModel"
 		xmlns:u="https://irihi.tech/ursa">
+	<!-- The top level gets these too (see AddShortcuts in the code-behind), because a key goes there when nothing has the focus. -->
 	<UserControl.KeyBindings>
 		<KeyBinding x:DataType="vm:MainViewModel"
 					Command="{Binding Path=OpenProjectFileCommand, Mode=OneWay}"
@@ -89,6 +90,14 @@
 									<Setter Property="Header" Value="{Binding Path=Header, Mode=OneWay}"/>
 									<Setter Property="Command" Value="{Binding Path=Command, Mode=OneWay}"/>
 									<Setter Property="CommandParameter" Value="{Binding Path=CommandParameter, Mode=OneWay}"/>
+									<!-- A path that is wider than the menu loses folders from its middle, so that the name of the
+									     file shows. The tooltip has the full path. -->
+									<Setter Property="HeaderTemplate">
+										<DataTemplate x:DataType="x:String">
+											<AccessText Text="{Binding}" TextTrimming="PathSegmentEllipsis"/>
+										</DataTemplate>
+									</Setter>
+									<Setter Property="ToolTip.Tip" Value="{Binding Path=FullPath, Mode=OneWay}"/>
 								</Style>
 							</MenuItem.Styles>
 						</MenuItem>

@@ -192,6 +192,15 @@
   <data name="Enum_DisplayStyle_Slanted" xml:space="preserve">
     <value>Slanted</value>
   </data>
+  <data name="Enum_DependenciesEditMode_Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Enum_DependenciesEditMode_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Enum_DependenciesEditMode_Replace" xml:space="preserve">
+    <value>Replace</value>
+  </data>
   <data name="Enum_DisplayStyle_Block" xml:space="preserve">
     <value>Block</value>
   </data>
