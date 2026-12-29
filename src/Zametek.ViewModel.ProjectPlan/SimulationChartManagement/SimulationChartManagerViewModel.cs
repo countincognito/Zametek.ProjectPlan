@@ -417,6 +417,14 @@ namespace Zametek.ViewModel.ProjectPlan
             CancellationToken cancellationToken)
         {
             SimulationInputModel input = m_CoreViewModel.CaptureSimulationInput();
+            List<IDependentActivity> activities = [.. input.Activities.Cast<IDependentActivity>()];
+
+            // The plan can have changed since its last compile, when automatic compilation is off. The compile of the
+            // simulator sees the expected durations only, and thus this checks the estimates, as a compile does.
+            if (EstimateLimitCheck.FindProblem(activities) is not null)
+            {
+                throw new InvalidOperationException(Resource.ProjectPlan.Messages.Message_SimulationCompilationErrors);
+            }
 
             // The plan is scheduled with the builders of the application, and the first check of the plan is a compile by
             // the compiler of the application. These are the builders and the compiler that a compile uses. A
@@ -424,7 +432,7 @@ namespace Zametek.ViewModel.ProjectPlan
             // The activities are copies of the ones that a compile takes (see CaptureSimulationInput), so they have
             // the activity type of the application.
             var simulator = new ScheduleSimulator<int, int, int, IDependentActivity>(
-                input.Activities.Cast<IDependentActivity>(),
+                activities,
                 input.Resources,
                 input.WorkStreams,
                 input.Estimates,

@@ -69,7 +69,7 @@ An activity has three estimates of its duration, in working days: `OptimisticDur
 
 - An optimistic duration above ML is ML, and a pessimistic duration below ML is ML. A most likely duration below 0 is 0. The schema gives each duration and each time of an activity a minimum of 0, because a value below 0 is probably a mistake.
 
-- A duration above 100,000 days does not compile (`P0080`). The same limit is for `MinimumFreeSlack`, `MinimumEarliestStartTime` and `MaximumLatestFinishTime`.
+- A duration above 100,000 days does not compile (`P0080`). The limit is also for each of the three estimates, when the expected duration is below it. A most likely duration of 0 is an exception: the activity takes no time, and its other two estimates do not count. The same limit is for `MinimumFreeSlack`, `MinimumEarliestStartTime` and `MaximumLatestFinishTime`.
 
 - `zpp` calculates `Duration` again when it reads the file. Thus, set `MostLikelyDuration`. When an activity has `MostLikelyDuration`, a change to `Duration` alone changes nothing. A plan that has no estimates can set `Duration` and leave out the estimates.
 

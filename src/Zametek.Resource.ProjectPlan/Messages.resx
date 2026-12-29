@@ -231,6 +231,9 @@
   <data name="Message_PlanActivities" xml:space="preserve">
     <value>activities</value>
   </data>
+  <data name="Message_PlanActivityValueOutOfRange" xml:space="preserve">
+    <value>Activity {0} -&gt; {1} is {2}, which is outside the supported range of {3} to {4}</value>
+  </data>
   <data name="Message_PlanCountExceedsMaximum" xml:space="preserve">
     <value>The number of {0} is {1}, which exceeds the maximum supported count of {2}</value>
   </data>

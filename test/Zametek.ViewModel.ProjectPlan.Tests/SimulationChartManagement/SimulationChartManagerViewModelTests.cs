@@ -1066,6 +1066,24 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         }
 
         [Fact]
+        public async Task RunSimulationAsync_Given_AnEstimateAboveTheLimitSinceTheLastCompile_Then_ReportsItAndHasNoResult()
+        {
+            // With automatic compilation off, the last compile still has no errors. The simulation took the activity as
+            // certain, because no estimate can be above the limit, and it gave a result with no message.
+            using Harness harness = await Harness.MakeAsync();
+            harness.Core.AutoCompile = false;
+            harness.Core.RawActivities.First(x => x.MostLikelyDuration > 0).PessimisticDuration = 150_000;
+            harness.Core.HasCompilationErrors.ShouldBeFalse(@"precondition: no compile since the change");
+            harness.Panel.Iterations = c_Iterations;
+
+            await harness.Panel.RunSimulationAsync();
+
+            harness.Dialogs.Errors.ShouldBe([Resource.ProjectPlan.Messages.Message_SimulationCompilationErrors]);
+            harness.Panel.HasResult.ShouldBeFalse();
+            harness.Core.SimulationSummary.ShouldBeNull();
+        }
+
+        [Fact]
         public async Task RunSimulationAsync_Given_APlanWithNoActivities_Then_ReportsIt()
         {
             ProjectScenarioModel scenario = CoreViewModelFixture.CreateProjectScenario(1) with { DependentActivities = [] };

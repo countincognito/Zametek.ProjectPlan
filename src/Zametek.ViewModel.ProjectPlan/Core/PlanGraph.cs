@@ -632,8 +632,8 @@ namespace Zametek.ViewModel.ProjectPlan
             return (activities, estimates, names);
         }
 
-        // The three estimates that an activity has. An activity outside the rule is one that a compile refuses (its
-        // values are over the limit), and a simulation is not started for a plan that a compile refuses.
+        // The three estimates that an activity has. An activity outside the rule is one that a compile refuses (a duration or
+        // an estimate is over the limit), and a simulation is not started for a plan that a compile refuses.
         private static DurationEstimate EstimatesOf(IManagedActivityViewModel activity)
         {
             (int optimistic, int mostLikely, int pessimistic) = EstimateHelper.Effective(

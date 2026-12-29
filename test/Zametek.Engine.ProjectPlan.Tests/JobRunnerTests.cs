@@ -227,6 +227,29 @@ namespace Zametek.Engine.ProjectPlan.Tests
             result.CompilationErrors.ShouldHaveSingleItem().Code.ShouldBe(@"P0080");
         }
 
+        // The compiler knows the expected duration only, and thus this plan compiled. The simulation then took the activity as
+        // certain, with no message.
+        [Fact]
+        public async Task RunAsync_Given_AnEstimateAboveTheLimitAndASimulation_Then_P0080AndNoSimulation()
+        {
+            await using ServiceProvider services = BuildServices();
+            JObject plan = JObject.Parse(File.ReadAllText(AssetPath(@"estimated.zpp")));
+            JToken activity = plan[@"Files"]![0]![@"Scenario"]![@"DependentActivities"]![0]![@"Activity"]!;
+            activity[@"Id"]!.Value<int>().ShouldBe(1, @"precondition: the first activity");
+            activity[@"PessimisticDuration"] = 150_000;
+            await using var input = new MemoryStream(Encoding.UTF8.GetBytes(plan.ToString()));
+
+            JobResult result = await services.GetRequiredService<JobRunner>().RunAsync(
+                new JobRequest { Input = input, RunSimulation = true, SimulationSettings = new SimulationSettingsModel { Iterations = 200, Seed = 7 } },
+                new MemoryJobSink());
+
+            result.Status.ShouldBe(JobStatus.CompilationErrors);
+            JobCompilationError error = result.CompilationErrors.ShouldHaveSingleItem();
+            error.Code.ShouldBe(@"P0080");
+            error.Message.ShouldContain(@"Activity 1 -> PessimisticDuration is 150000, which is outside the supported range of 0 to 100000");
+            result.Simulation.ShouldBeNull();
+        }
+
         // The import of 10,000 activities took 9.6 s and 14.8 GB of allocations before the compile refused it. The check
         // counts first. The item that is not there shows that the job does not load the import: the load fails on it.
         [Fact]

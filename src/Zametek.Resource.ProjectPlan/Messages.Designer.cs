@@ -993,6 +993,15 @@ namespace Zametek.Resource.ProjectPlan {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Activity {0} -&gt; {1} is {2}, which is outside the supported range of {3} to {4}.
+        /// </summary>
+        public static string Message_PlanActivityValueOutOfRange {
+            get {
+                return ResourceManager.GetString("Message_PlanActivityValueOutOfRange", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The number of {0} is {1}, which exceeds the maximum supported count of {2}.
         /// </summary>
         public static string Message_PlanCountExceedsMaximum {
