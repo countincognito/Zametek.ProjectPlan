@@ -466,6 +466,27 @@ namespace Zametek.ViewModel.ProjectPlan
             compiler.Compile(availableResources, workStreams, cancellationToken);
 
         /// <summary>
+        /// Makes a compilation fail when an estimate of an activity is above the largest time of the compiler, which knows the
+        /// expected duration only (<see cref="EstimateLimitCheck"/>). The error is P0080, and it comes after the errors that
+        /// the compilation has, so that the user sees all the problems at one time. The activities of the compilation are
+        /// copies that carry their estimates, and so this needs no lock.
+        /// </summary>
+        private static IGraphCompilation<int, int, int, IDependentActivity> WithEstimateCheck(
+            IGraphCompilation<int, int, int, IDependentActivity> compilation)
+        {
+            if (EstimateLimitCheck.FindProblem(compilation.DependentActivities) is not string problem)
+            {
+                return compilation;
+            }
+
+            return new GraphCompilation<int, int, int, IDependentActivity>(
+                compilation.DependentActivities,
+                [],
+                compilation.WorkStreams,
+                [.. compilation.CompilationErrors, new GraphCompilationError(GraphCompilationErrorCode.P0080, problem)]);
+        }
+
+        /// <summary>
         /// Makes a compilation fail when the calendar cannot give the plan its dates: it has no working day in the
         /// <see cref="DateTimeCalculator.MaximumNonWorkingRun"/> days from the requested start, or the schedule meets a run
         /// of more days off than that before it finishes. The calculator stops its searches at that run, so that a calendar
@@ -2326,7 +2347,7 @@ namespace Zametek.ViewModel.ProjectPlan
                     }
 
                     IGraphCompilation<int, int, int, IDependentActivity> graphCompilation = WithCalendarCheck(
-                        m_Scheduler.Compile(snapshot, timeoutMilliseconds, CompilePlan));
+                        WithEstimateCheck(m_Scheduler.Compile(snapshot, timeoutMilliseconds, CompilePlan)));
 
                     lock (m_Lock)
                     {
@@ -2492,6 +2513,7 @@ namespace Zametek.ViewModel.ProjectPlan
             {
                 TrackingSeriesSet = m_OutputService.ComputeTrackingSeriesSet(
                     MapActivityModels(),
+                    HasCompilationErrors,
                     ResourceSettings,
                     HasResources);
             }

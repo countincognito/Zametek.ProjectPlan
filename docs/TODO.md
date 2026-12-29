@@ -211,9 +211,9 @@ The next free number is T102.
 
   Since 0.11.0-beta.3, `release.yml` gives `contents: write` only to the job `create-release`. A first job checks the name of the tag against SemVer, and each script gets the name through the environment. The release is a draft until each file is there, and `SHA256SUMS.txt` has the SHA-256 checksum of each file. The tag v0.11.0-beta.3 was the first run of these changes, on 2026-11-29. Each of the 9 jobs passed, and the release has the 14 archives and `SHA256SUMS.txt`. Each line of `SHA256SUMS.txt` is equal to the digest that GitHub gives for its file. Three things remain:
 
-  1. **The check of CI.** The workflow runs no test itself. Its job `check-ci` asks the API for the runs of `ci.yml` for the commit of the tag, and the build jobs start only when one of these runs passed. A run of a push to `develop` or `master` counts, and so does a run of a pull request that has this commit as its head. When no run passed, the job fails and lists the runs of the commit, and after CI passes, you run the release jobs again. Nobody saw this job run on GitHub: the tag of 0.11.0-rc.1 is its first run. The job decides in `python3` with only its standard library. Its script, taken from `release.yml` by a YAML parser, gave the expected result in WSL for ten answers of a stand-in for `gh`, errors included.
+  1. **The check of CI.** The workflow runs no test itself. Its job `check-ci` asks the API for the runs of `ci.yml` for the commit of the tag, and the build jobs start only when one of these runs passed. A run of a push to `develop` or `master` counts, and so does a run of a pull request that has this commit as its head. When no run passed, the job fails and lists the runs of the commit, and after CI passes, you run the release jobs again. The first run of the job was at the tag v0.11.0-rc.1, on 2026-12-05. The job passed: the run of CI that it found was the run of a pull request with this commit as its head. The job decides in `python3` with only its standard library. Its script, taken from `release.yml` by a YAML parser, gave the expected result in WSL for ten answers of a stand-in for `gh`, errors included. Only this stand-in showed the job fail: nobody saw it fail on GitHub, and nobody ran the release jobs again after such a failure.
   2. **Provenance and signatures.** A release has no attestation of the build. The programs for Windows and the MSI have no signature. The programs for macOS have only the signature that the SDK makes. An attestation needs a new pinned action and the permissions `id-token` and `attestations`. A signature costs money, and the maintainer decides.
-  3. **A run that fails.** A run that fails after it makes the draft leaves the draft in the list of the releases. A second run for the same tag then probably makes a second draft. Delete the first draft before a second run. The only run after these changes passed. Thus, nobody saw a run that fails after it makes the draft, and nobody tested a second run for the same tag.
+  3. **A run that fails.** A run that fails after it makes the draft leaves the draft in the list of the releases. A second run for the same tag then probably makes a second draft. Delete the first draft before a second run. The two runs after these changes passed, at the tags of 0.11.0-beta.3 and 0.11.0-rc.1. Thus, nobody saw a run that fails after it makes the draft, and nobody tested a second run for the same tag.
 
 - [ ] <a id="t073"></a>**T073. Make sure that the MSI does not repair itself for a second user** *(2026-11-23, from the review of `src`, `test` and `pkg`)*
 
@@ -252,6 +252,8 @@ The next free number is T102.
   The desktop application does not call `PlanCheck`. `SimulationTargetHelper.FinishTimeByEndOf` adds one day to the target date, and the getter of `TargetFinishTime` calculates the target at each read. Thus, a target date at the end of the range of dates throws in the getter and in each save. The setter reads the getter first, so the user cannot change the target. Only a program writes a target date today, and thus the risk is low. Nobody ran this.
 
   *(2026-11-23)* Since 0.11.0-beta.3, the desktop does one check before the load of a file and of a recovery copy (`HolidayRuleCheck.FindProblem`). The check reads the holiday rules and the number of the holidays. It also refuses a rule that the dock of the holidays cannot read, for an import too. It still does none of the checks of `PlanCheck`.
+
+  *(2026-12-28, from the stress test of 0.11.0-rc.2)* A constraint that is a number of days above 100,000 now gets no date, and the compiler refuses it (`P0080`). A constraint that is a date still goes to the calendar, however far away it is. With the weekends off and the start in 2026, the calendar gave a date in the year 3000 in 0.3 seconds. For a date in December 9999, it ran for 2 seconds and then threw an `ArgumentOutOfRangeException`. Nobody tried such a date in the application.
 
   Decide if the application does the checks of the dates of `PlanCheck` at the load of a file too.
 
@@ -435,6 +437,8 @@ The next free number is T102.
   At the limits of the compiler (2000 activities and 1000 resources), one job takes 214 seconds, and the server uses 2.9 GB at the peak. With the default job limit of 120 seconds, the job fails after it holds the memory for two minutes. Thus, four such jobs at one time can use 12 GB. Find the work that grows with the activities and the resources. The allocation streams of each resource are one possible cause: they have one value for each day. Then bound the work: make it smaller, put it under the compile limit, or give the server a limit of memory.
 
   The Linux test of the same day measured the job at the limits after the change. It took 15 seconds on Windows, and 17.6 seconds on Linux (WSL, 2 processors). But the server used 4.5 GB at the peak on Windows (3.5 GB on Linux), and it kept 3.4 GB after the job.
+
+  *(2026-12-28, from the stress test of 0.11.0-rc.2)* The plan series of the earned value made a point for each activity on each day. It now keeps a running total. A chain of 2000 activities took 35.2 seconds and 4.8 GB in `zpp`, and it now takes 4.4 seconds and 184 MB. A plan that the compiler refuses no longer gets a tracking series. Before, one duration of 2147483647 days in a small plan took all the memory of the computer. The plan at the limits (2000 activities and 1000 resources) changed only a little, from 11.6 to 10.3 seconds and from 2.5 to 2.2 GB. Thus, its cost comes from other work, and this entry stays.
 
   In the stress test, a long run of 440 jobs gave its memory back. Thus, this is probably the garbage collector, which keeps its heap. By default, the server runs as many jobs at one time as the computer has processors. Thus, on a computer with 2 processors and 8 GB, two such jobs fill the memory. Measure the job with `DOTNET_GCConserveMemory` or with a limit of the heap, together with point 5 of the entry "Package `zpp serve`".
 
@@ -667,18 +671,6 @@ The next free number is T102.
   Single-threaded WebAssembly runs everything on the UI thread in all cases. Thus, "UI-thread affine, no locks, background work on immutable snapshots" is not a costly migration there. The platform already imposes it.
 
   If the web app becomes worth shipping, this direction is no longer speculative. It becomes the natural shape of the application. Then you must delete this entry. Do not do the work that it lists.
-
-- [ ] <a id="t024"></a>**T024. Speed up the calculation of the tracking series** *(2026-10-25)*
-
-  The cascade of a large plan takes about 650 ms on the sample plan with 985 activities (`docs/assets/erp-migration.zpp`). The compile takes 100 to 170 ms. `CalculateTrackingSeriesSet` in `ResourceSchedulingService` takes 310 to 370 ms, and thus it is about half of the cascade. The arrow graph takes 50 to 90 ms, the vertex graph takes 160 to 190 ms, and all the metrics together take 30 to 70 ms.
-
-  *(2026-11-20)* The vertex graph now takes about 30 ms on this plan (26 to 29 ms in 15 runs of a Debug build, where the build as it was took 142 to 158 ms). Since 0.11.0-beta.2, it calculates the critical path of the compiled activities, and it does not schedule the resources a second time. Thus, the cascade is about 130 ms shorter than the 650 ms above. Nobody measured the full cascade again.
-
-  The cascade no longer holds `m_Lock` (ARCHITECTURE §7 rule 14), and thus the time does not block the UI. But it delays the charts after each edit, and a bulk update waits for it. Profile the calculation and look for work that repeats for each activity. A faster tracking series shortens the wait for every chart.
-
-  **A possible cause** *(2026-11-14, from the review of `src`, read in the source code and not measured)*. For the plan series, the method makes the list `progressTimeline`, with one dictionary for each day to the end of the plan. For each activity, it then adds a `TrackingPointModel` to the dictionary of each day. This includes the days before the activity starts and the days after it finishes. A second loop reads each entry of each day two times. For example, 985 activities and 450 days give about 443,000 objects and dictionary entries, also for a plan with no trackers.
-
-  The loops for the progress and the effort read each day again. One pass in the order of the days is enough for the plan series. It adds the activities that start on a day to a running sum, and it removes those that finish. Profile first, because nobody measured which loop takes the time.
 
 - [ ] <a id="t023"></a>**T023. Bring the browser head up to the desktop application** *(2026-08-21)*
 

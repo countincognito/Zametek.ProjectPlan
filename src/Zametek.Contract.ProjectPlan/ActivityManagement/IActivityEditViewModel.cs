@@ -6,6 +6,15 @@ namespace Zametek.Contract.ProjectPlan
     public interface IActivityEditViewModel
         : IDisposable
     {
+        // The IDs as the user types them in the cell of an activity (1,2,3).
+        string DependenciesString { get; set; }
+        DependenciesEditMode DependenciesEditMode { get; set; }
+        bool IsDependenciesActive { get; set; }
+
+        string PlanningDependenciesString { get; set; }
+        DependenciesEditMode PlanningDependenciesEditMode { get; set; }
+        bool IsPlanningDependenciesActive { get; set; }
+
         IResourceSelectorViewModel ResourceSelector { get; }
         bool IsResourceSelectorActive { get; set; }
 
@@ -36,6 +45,10 @@ namespace Zametek.Contract.ProjectPlan
         ColorFormatModel ColorFormat { get; set; }
         bool IsColorFormatActive { get; set; }
 
+        // The error of the first active field with a wrong text, with the name of the field, or null when there is none.
+        string? FindError();
+
+        // Throws when there is an error (FindError).
         UpdateDependentActivityModel BuildUpdateModel();
     }
 }

@@ -119,30 +119,34 @@ namespace Zametek.ProjectPlan.CommandLine.Tests
             var jobs = new RunningJobs(new ManualTimeProvider());
             using RunningJobs.Registration job = jobs.Begin(c_Id);
 
+            using var enough = new CancellationTokenSource();
+
+            // The writers go on until the reads are done. Writers with a fixed number of reports could end before the first
+            // read on a computer with few processors, and the test then read nothing.
             Task writers = Task.WhenAll(Enumerable.Range(1, 4).Select(i => Task.Run(() =>
             {
-                for (int n = 1; n <= 20_000; n++)
+                for (int n = 1; !enough.IsCancellationRequested; n++)
                 {
                     job.Report(new JobProgress(n, n + i));
                 }
             })));
 
-            // Done and Total are always from the same report, because the report is one object.
-            int reads = 0;
-            while (!writers.IsCompleted)
+            try
             {
-                JobProgressResponse? progress = jobs.Find(c_Id)!.Progress;
+                SpinWait.SpinUntil(() => jobs.Find(c_Id)!.Progress is not null, TimeSpan.FromSeconds(30)).ShouldBeTrue(@"a first report");
 
-                if (progress is not null)
+                // Done and Total are always from the same report, because the report is one object.
+                for (int read = 0; read < 20_000; read++)
                 {
+                    JobProgressResponse progress = jobs.Find(c_Id)!.Progress.ShouldNotBeNull();
                     (progress.Total - progress.Done).ShouldBeInRange(1, 4);
                 }
-
-                reads++;
             }
-
-            await writers;
-            reads.ShouldBeGreaterThan(0);
+            finally
+            {
+                await enough.CancelAsync();
+                await writers;
+            }
         }
     }
 }

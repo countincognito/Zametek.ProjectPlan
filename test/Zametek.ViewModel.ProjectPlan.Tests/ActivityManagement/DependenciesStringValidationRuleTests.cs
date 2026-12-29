@@ -47,5 +47,34 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         {
             DependenciesStringValidationRule.Validate(@"1,5", 5).errorMessage.ShouldBe(Resource.ProjectPlan.Labels.Label_SelfDependency);
         }
+
+        // The text of an edit of many activities belongs to none of them. Validate with the id 0 gave no ids and no error for
+        // each text that the pattern accepts.
+        [Theory]
+        [InlineData(@"3, 1,2 , 3", new[] { 1, 2, 3 })]
+        [InlineData(@"2147483647", new[] { 2147483647 })]
+        [InlineData(@"", new int[0])]
+        [InlineData(@"  ", new int[0])]
+        [InlineData(null, new int[0])]
+        public void ValidateIds_Given_IdsThatAnIntHolds_Then_TheIdsInOrderOnce(string? text, int[] expected)
+        {
+            (IList<int>? output, string? errorMessage) = DependenciesStringValidationRule.ValidateIds(text);
+
+            errorMessage.ShouldBeNull();
+            output.ShouldNotBeNull().ShouldBe(expected);
+        }
+
+        [Theory]
+        [InlineData(@"1;2")]
+        [InlineData(@"1,,2")]
+        [InlineData(@"one")]
+        [InlineData(@"1,2147483648")]
+        public void ValidateIds_Given_AWrongText_Then_AnInvalidFormat(string text)
+        {
+            (IList<int>? output, string? errorMessage) = DependenciesStringValidationRule.ValidateIds(text);
+
+            output.ShouldBeNull();
+            errorMessage.ShouldBe(Resource.ProjectPlan.Labels.Label_InvalidFormat);
+        }
     }
 }

@@ -129,6 +129,9 @@
   <data name="Menu_ClearRecentlyOpened" xml:space="preserve">
     <value>_Clear Recently Opened...</value>
   </data>
+  <data name="Menu_ClearSimulationResult" xml:space="preserve">
+    <value>Clear Result</value>
+  </data>
   <data name="Menu_Close" xml:space="preserve">
     <value>_Close</value>
   </data>

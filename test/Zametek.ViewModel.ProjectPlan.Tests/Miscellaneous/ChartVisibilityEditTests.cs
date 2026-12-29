@@ -64,7 +64,7 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
         public void Marks_Given_EachModel_Then_EachHasTheMarkOfTheSwitchAndOthers()
         {
             // The theories above are empty, and prove nothing, if the reflection finds no mark.
-            MarkNames<UpdateDependentActivityModel>().Count().ShouldBe(11);
+            MarkNames<UpdateDependentActivityModel>().Count().ShouldBe(13);
             MarkNames<UpdateResourceModel>().Count().ShouldBe(12);
             MarkNames<UpdateWorkStreamModel>().Count().ShouldBe(2);
 

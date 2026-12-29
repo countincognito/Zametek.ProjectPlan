@@ -51,8 +51,8 @@ NOT_SHIPPED = {'AvaloniaUI.DiagnosticsSupport'}
 
 # Packages with no license data. The license is the one of the project on GitHub.
 KNOWN = {
-    'AutomaticGraphLayout': ('MIT', 'Copyright (c) Microsoft Corporation', 'https://github.com/microsoft/automatic-graph-layout'),
-    'AutomaticGraphLayout.Drawing': ('MIT', 'Copyright (c) Microsoft Corporation', 'https://github.com/microsoft/automatic-graph-layout'),
+    'AutomaticGraphLayout': ('MIT', 'Copyright (c) Microsoft Corporation. All rights reserved.', 'https://github.com/microsoft/automatic-graph-layout'),
+    'AutomaticGraphLayout.Drawing': ('MIT', 'Copyright (c) Microsoft Corporation. All rights reserved.', 'https://github.com/microsoft/automatic-graph-layout'),
 }
 
 RULE = '=' * 100
@@ -279,7 +279,10 @@ def main():
     w('')
     w('Inter, in the package Avalonia.Fonts.Inter')
     w('  License: SIL Open Font License 1.1 (below)')
-    w('  Copyright: Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)')
+    # The copyright of Inter 3.019, the version in Avalonia.Fonts.Inter 12.1.6 (the first three lines of LICENSE.txt at the
+    # tag v3.19 of rsms/inter). A bump of that package needs a check of the font version: the name table of the fonts in the
+    # package.
+    w('  Copyright: Copyright (c) 2016-2020 The Inter Project Authors. "Inter" is trademark of Rasmus Andersson. https://github.com/rsms/inter')
     w('')
     w('Cascadia Mono, in Zametek.Graphs.Avalonia')
     w('  License: SIL Open Font License 1.1 (below)')

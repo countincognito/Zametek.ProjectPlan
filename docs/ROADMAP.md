@@ -23,7 +23,25 @@ A stage is one release, or a small number of releases with one subject. The numb
 
 ## Stage 1: 0.11.0
 
-The release candidate 0.11.0-rc.1, and then the final release. Four entries in other sections also have a part in this stage. T094 and T080 give two checks: an open cell edit in a hidden grid, and the outputs of a stopped job (both done on 2026-12-04). The release workflow now checks CI for the commit of the tag, and the tag of 0.11.0-rc.1 is the first run of that check (T074). T020 gives the build of the packages before the tag.
+The release candidate 0.11.0-rc.1 was released on 2026-12-05. The release candidate 0.11.0-rc.2 comes next, and then the final release.
+
+The maintainer decided on 2026-12-22 to put four refinements into 0.11.0-rc.2. One corrects a fault: a drag of the mouse over the text of a cell moved the row, and it selected no text. The other three are additions:
+
+- The menu "Open Recent" shows the file name of a long path.
+- A button clears the result of a simulation.
+- The dialog "Edit Activities" changes the dependencies of many activities.
+
+Thus, 0.11.0-rc.2 is an exception to the rule for a release candidate.
+
+The release candidate 0.11.0-rc.1 also showed a fault, and 0.11.0-rc.2 corrects it. A shortcut, for example Ctrl+S, did nothing when nothing in the window had the focus. The fault came with 0.10.0.
+
+A stress test of 0.11.0-rc.2 on 2026-12-28 showed three faults with very long durations, and 0.11.0-rc.2 corrects them too. No version before it has the corrections:
+
+- A long plan, or a plan with a duration that the compiler refuses, could take all the memory of the computer in `zpp` and in `zpp serve`. A plan that does not compile now has no tracking series, and the series of a long plan needs little memory (this completed T024).
+- A duration of 1,000,000 days stopped the desktop application for more than half a minute. The cells of the activities that hold a number of days now stop at 100,000.
+- A plan with a constraint of 1,000,000 days loaded for more than a minute before the compiler refused it. The compiler now refuses it at once. A simulation with a target of 1,000,000 days had the same delay, and the target now stops at 100,000 days.
+
+Four entries in other sections also have a part in this stage. T094 and T080 give two checks: an open cell edit in a hidden grid, and the outputs of a stopped job (both done on 2026-12-04). The release workflow now checks CI for the commit of the tag (T074). The check passed in its first run, at the tag of 0.11.0-rc.1 on 2026-12-05. T020 gives the build of the packages before the tag.
 
 **Planned**
 
@@ -75,7 +93,7 @@ This work changes nothing that a user sees. It goes with the stage that is open.
 - [T054](TODO.md#t054) Make a compiler warning stop the build. *Do this first: it protects each later stage.*
 - [T053](TODO.md#t053) Keep the versions of the packages in one file, and let Dependabot watch NuGet. *Do this before stage 3: the upgrade of the platform changes many versions.*
 - [T052](TODO.md#t052) Build and test on Windows in CI, and collect the coverage. *Do this before stage 3.*
-- [T074](TODO.md#t074) Let the release workflow check CI, and decide on provenance and signatures. *The release workflow checks CI for the commit of the tag. Its first run, at the tag of 0.11.0-rc.1, is in stage 1. A signature costs money, and the maintainer decides.*
+- [T074](TODO.md#t074) Let the release workflow check CI, and decide on provenance and signatures. *The release workflow checks CI for the commit of the tag. The first run of this check passed in stage 1, at the tag of 0.11.0-rc.1, on 2026-12-05. A signature costs money, and the maintainer decides.*
 - [T020](TODO.md#t020) Build the packages as a step of each release. *A step of each release that has an MSI or an MSIX. The MSI in the release workflow is a possible change.*
 - [T072](TODO.md#t072) Keep the notices of the other parties current. *The maintainer decided to keep the single file (the LGPL of MPXJ).*
 - [T071](TODO.md#t071) Do three smaller things for the build and the packages.
@@ -119,7 +137,6 @@ After stage 4, because a change of the locks changes the times. Four entries nee
 
 - [T055](TODO.md#t055) Measure the smaller costs that the review reported. *Do this first: measure before a change.*
 - [T047](TODO.md#t047) Bound the work after the compile.
-- [T024](TODO.md#t024) Speed up the calculation of the tracking series.
 - [T059](TODO.md#t059) Change a day number to a date for a chart without a count from the project start.
 - [T058](TODO.md#t058) Raise each compiled property of an activity one time for each publish.
 - [T057](TODO.md#t057) Do not make a model of each activity for each booked day at each revision of the trackers.

@@ -20,6 +20,8 @@ namespace Zametek.ViewModel.ProjectPlan
             return updateModel.IsIsHiddenFromChartsEdited
                 && !updateModel.IsNameEdited
                 && !updateModel.IsNotesEdited
+                && !updateModel.IsDependenciesEdited
+                && !updateModel.IsPlanningDependenciesEdited
                 && !updateModel.IsTargetWorkStreamsEdited
                 && !updateModel.IsTargetResourcesEdited
                 && !updateModel.IsTargetResourceOperatorEdited

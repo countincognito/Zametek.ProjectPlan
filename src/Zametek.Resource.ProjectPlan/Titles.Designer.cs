@@ -86,6 +86,15 @@ namespace Zametek.Resource.ProjectPlan {
                 return ResourceManager.GetString("Title_ClearRecentlyOpened", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Clear Simulation Result.
+        /// </summary>
+        public static string Title_ClearSimulationResult {
+            get {
+                return ResourceManager.GetString("Title_ClearSimulationResult", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Current.

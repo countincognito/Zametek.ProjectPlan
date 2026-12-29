@@ -328,6 +328,26 @@ namespace Zametek.ViewModel.ProjectPlan.Tests
             activity.IsDummy.ShouldBeTrue();
         }
 
+        [Theory]
+        [InlineData(GraphLimits.MaximumTimeValue, true)]
+        [InlineData(GraphLimits.MaximumTimeValue + 1, false)]
+        [InlineData(int.MaxValue, false)]
+        public void MostLikelyDuration_Given_ACompiledPlan_Then_OnlyATimeThatTheCompilerAcceptsHasADate(int value, bool hasDate)
+        {
+            // The finish follows the duration before the next compile. The calendar counts to its date one day at a time, on
+            // the UI thread, and a duration of 1,000,000 days stopped the application.
+            using CoreViewModel core = CreateCore(new ActivityModel { Id = c_Id, Duration = 7 });
+            core.RunCompile();
+            IManagedActivityViewModel activity = core.RawActivities.Single();
+            activity.EarliestFinishDateTimeOffset.ShouldNotBeNull(@"precondition: a compiled activity has a finish");
+
+            activity.MostLikelyDuration = value;
+
+            activity.EarliestFinishTime.ShouldBe(value);
+            activity.EarliestFinishDateTimeOffset.HasValue.ShouldBe(hasDate);
+            activity.EarliestStartDateTimeOffset.ShouldNotBeNull();
+        }
+
         [Fact]
         public void Duration_WhenSet_Then_SetsTheMostLikelyDuration()
         {

@@ -37,18 +37,9 @@
 				  CanUserResizeColumns="True"
 				  CanUserSortColumns="True"
 				  GridLinesVisibility="All"
+				  Classes="DragAndDrop"
 				  CanUserReorderColumns="True">
 			<DataGrid.Styles>
-				<!-- Make DataGrid a drop target -->
-				<Style Selector="DataGridRow">
-					<Setter Property="(Interaction.Behaviors)">
-						<BehaviorCollectionTemplate>
-							<BehaviorCollection>
-								<ContextDragBehavior />
-							</BehaviorCollection>
-						</BehaviorCollectionTemplate>
-					</Setter>
-				</Style>
 				<Style Selector="DataGridRow Grid.editable">
 					<Setter Property="Background" Value="{DynamicResource EditableCellGridBackgroundBrush}"/>
 				</Style>
@@ -146,7 +137,14 @@
 					</DataGridTemplateColumn.HeaderTemplate>
 					<DataGridTemplateColumn.CellTemplate>
 						<DataTemplate>
-							<Grid VerticalAlignment="Stretch">
+							<!-- A row moves by its ID cell only: a drag in another cell selects text in its editor.
+							     With no background, only the number of the ID starts a drag. -->
+							<Grid VerticalAlignment="Stretch"
+								  Background="Transparent"
+								  Cursor="SizeAll">
+								<Interaction.Behaviors>
+									<ContextDragBehavior />
+								</Interaction.Behaviors>
 								<TextBlock VerticalAlignment="Center"
 										   Margin="0"
 										   Padding="3"
